@@ -150,6 +150,15 @@
     async syncToCloud() {
       const token = this.getToken();
       if (!token) return false;
+      if (token.startsWith('local:')) {
+        const email = token.slice(6);
+        const vault = this._localVault();
+        if (vault[email]) {
+          vault[email].save = deepClone(this.data);
+          this._saveLocalVault(vault);
+        }
+        return true;
+      }
       try {
         const res = await fetch('/api/save', {
           method: 'PUT',
@@ -165,13 +174,31 @@
       }
     },
 
+    _localVault() {
+      try {
+        return JSON.parse(localStorage.getItem('apex_rush_local_accounts_v1') || '{}');
+      } catch (e) {
+        return {};
+      }
+    },
+
+    _saveLocalVault(vault) {
+      try { localStorage.setItem('apex_rush_local_accounts_v1', JSON.stringify(vault)); } catch (e) {}
+    },
+
     async initCloud() {
       const token = this.getToken();
       if (!token) return { loggedIn: false };
+      if (token.startsWith('local:')) {
+        return { loggedIn: this.isLoggedIn(), profile: this.getProfile(), offline: true };
+      }
       try {
         const res = await fetch('/api/me', {
           headers: { 'Authorization': `Bearer ${token}` },
         });
+        if (res.status === 404 || res.status === 405) {
+          return { loggedIn: this.isLoggedIn(), profile: this.getProfile(), offline: true };
+        }
         if (!res.ok) {
           if (res.status === 401) this._clearSession();
           return { loggedIn: false };
@@ -185,33 +212,62 @@
     },
 
     async register({ email, accountName, age, password }) {
-      const res = await fetch('/api/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          accountName,
-          age: Number(age),
-          password,
-          save: this.data,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Registration failed');
-      this._setSession(json.token, json.profile, json.save);
-      return json.profile;
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            accountName,
+            age: Number(age),
+            password,
+            save: this.data,
+          }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.status !== 404 && res.status !== 405 && ct.includes('application/json')) {
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(json.error || 'Registration failed');
+          this._setSession(json.token, json.profile, json.save);
+          return json.profile;
+        }
+      } catch (e) {
+        if (e && e.message && !e.message.includes('Failed to fetch')) throw e;
+      }
+      // Static domain fallback (e.g., Netlify CDN)
+      const vault = this._localVault();
+      if (vault[cleanEmail]) throw new Error('An account with this Email ID already exists. Please sign in.');
+      const profile = { email: cleanEmail, accountName: String(accountName).trim(), age: Number(age) };
+      vault[cleanEmail] = { profile, password: String(password), save: deepClone(this.data) };
+      this._saveLocalVault(vault);
+      this._setSession(`local:${cleanEmail}`, profile, this.data);
+      return profile;
     },
 
     async login({ email, password }) {
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Sign in failed');
-      this._setSession(json.token, json.profile, json.save);
-      return json.profile;
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.status !== 404 && res.status !== 405 && ct.includes('application/json')) {
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(json.error || 'Sign in failed');
+          this._setSession(json.token, json.profile, json.save);
+          return json.profile;
+        }
+      } catch (e) {
+        if (e && e.message && !e.message.includes('Failed to fetch')) throw e;
+      }
+      const vault = this._localVault();
+      const rec = vault[cleanEmail];
+      if (!rec || rec.password !== String(password)) throw new Error('Invalid Email ID or Password.');
+      this._setSession(`local:${cleanEmail}`, rec.profile, rec.save);
+      return rec.profile;
     },
 
     async logout() {
