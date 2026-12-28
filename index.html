@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX RUSH — Motorsport Division</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen Live Game Canvas (also renders animated attract-mode background in menus) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Floating Popup Layer (DRIFT, NEAR MISS, SLIPSTREAM, etc.) -->
+    <div id="popupLayer" aria-hidden="true"></div>
+
+    <!-- Vignette / Nitro / Damage / Lightning Overlay -->
+    <div id="screenFx" aria-hidden="true"></div>
+
+    <!-- Top Navigation Bar (Menus) -->
+    <header id="menuTopBar" class="top-bar hidden">
+      <div class="brand-mini" id="btnHomeBrand">
+        <span class="brand-bar"></span>
+        <span>APEX <strong>RUSH</strong></span>
+      </div>
+      <div class="player-strip">
+        <div class="stat-box level-box" title="Driver Level">
+          <span class="pill-label">DRIVER LVL</span>
+          <span id="hudLevel">1</span>
+          <div class="xp-bar-mini"><div id="hudXpFill"></div></div>
+        </div>
+        <div class="stat-box cash-box" title="Credits">
+          <span class="pill-label">CREDITS</span>
+          <span id="hudCash">2,500</span>
+        </div>
+        <button id="btnAccount" class="nav-btn nav-account" title="Driver Account & Cloud Save">SIGN IN</button>
+        <button id="btnAudioQuick" class="nav-btn" title="Mute / Unmute Audio">AUDIO ON</button>
+        <button id="btnOpenSettings" class="nav-btn" title="Settings">SETTINGS</button>
+      </div>
+    </header>
+
+    <!-- SCREEN: MAIN MENU -->
+    <section id="screenMenu" class="screen overlay-screen">
+      <div class="menu-hero">
+        <div class="menu-kicker">
+          <svg class="crest-icon" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+            <path d="M2 16L10 2H17L9 16H2Z" fill="#e10600"/>
+            <path d="M13 16L21 2H26L18 16H13Z" fill="#f2f4f7"/>
+          </svg>
+          <span>FIA GT PRO // SEASON 2026</span>
+        </div>
+        <h1 class="game-title">APEX <span>RUSH</span></h1>
+        <div class="menu-rule"></div>
+
+        <nav class="menu-actions" aria-label="Main Menu">
+          <button id="btnQuickPlay" class="btn btn-primary btn-lg"><span class="btn-idx">01</span><span class="btn-txt">RACE NOW</span><svg class="btn-ico" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button>
+          <button id="btnOpenLevels" class="btn btn-nav btn-lg"><span class="btn-idx">02</span><span class="btn-txt">CAREER LEVELS</span></button>
+          <button id="btnSelectMode" class="btn btn-nav btn-lg"><span class="btn-idx">03</span><span class="btn-txt">RACE SETUP</span></button>
+          <button id="btnOpenGarage" class="btn btn-nav btn-lg"><span class="btn-idx">04</span><span class="btn-txt">GARAGE</span></button>
+          <button id="btnOpenRecords" class="btn btn-nav btn-lg"><span class="btn-idx">05</span><span class="btn-txt">RECORDS</span></button>
+        </nav>
+
+        <div class="quick-summary-row" id="quickSummaryRow">
+          <div class="summary-chip">
+            <span class="chip-k">CAR</span>
+            <span class="chip-v" id="summaryCar">ROSSO CORSA V8</span>
+          </div>
+          <div class="summary-chip">
+            <span class="chip-k">MODE</span>
+            <span class="chip-v" id="summaryMode">QUICK RACE</span>
+          </div>
+          <div class="summary-chip">
+            <span class="chip-k">CIRCUIT</span>
+            <span class="chip-v" id="summaryTrack">COASTAL SUNSET</span>
+          </div>
+          <div class="summary-chip">
+            <span class="chip-k">WEATHER</span>
+            <span class="chip-v" id="summaryWeather">DYNAMIC</span>
+          </div>
+        </div>
+
+        <div class="controls-legend">
+          <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> DRIVE</span>
+          <span><kbd>SPACE</kbd> DRIFT</span>
+          <span><kbd>SHIFT</kbd> NITRO</span>
+          <span><kbd>F</kbd> 360° SPIN</span>
+          <span><kbd>T</kbd> TOUCHDRIVE</span>
+          <span><kbd>C</kbd> CAMERA</span>
+          <span><kbd>H</kbd> HORN</span>
+          <span><kbd>R</kbd> RESET</span>
+          <span><kbd>P</kbd> PAUSE</span>
+          <span><kbd>M</kbd> MUTE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: RACING LEVELS (CAREER STAGES) -->
+    <section id="screenLevels" class="screen modal-screen hidden">
+      <div class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <h2>CAREER LEVELS</h2>
+            <p class="panel-sub">15 progressive events across 5 divisions — earn up to 3 stars per stage</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="stat-box">
+              <span class="pill-label">STARS</span>
+              <span id="levelsStarTotal" style="color:var(--gold)">0 / 45</span>
+            </div>
+            <button class="btn btn-ghost" data-back="menu">BACK</button>
+          </div>
+        </div>
+        <div id="levelsContainer" class="levels-container"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN: MODES & TRACK SELECT -->
+    <section id="screenSetup" class="screen modal-screen hidden">
+      <div class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <h2>RACE SETUP</h2>
+            <p class="panel-sub">Choose your game mode, circuit, weather, and AI rules</p>
+          </div>
+          <button class="btn btn-ghost" data-back="menu">BACK</button>
+        </div>
+
+        <div class="setup-section">
+          <h3>GAME MODE</h3>
+          <div id="modeGrid" class="card-grid mode-grid"></div>
+        </div>
+
+        <div class="setup-section">
+          <h3>CIRCUIT</h3>
+          <div id="trackGrid" class="card-grid track-grid"></div>
+        </div>
+
+        <div class="setup-options-row">
+          <label class="option-box">
+            <span>WEATHER</span>
+            <select id="optWeather">
+              <option value="dynamic">Dynamic (Mid-Race Shifts)</option>
+              <option value="clear">Clear Skies</option>
+              <option value="sunset">Golden Sunset</option>
+              <option value="rain">Heavy Rain (Wet Drift)</option>
+              <option value="storm">Thunderstorm</option>
+              <option value="snow">Alpine Snow</option>
+              <option value="fog">Dense Fog</option>
+            </select>
+          </label>
+          <label class="option-box">
+            <span>AI DIFFICULTY</span>
+            <select id="optDifficulty">
+              <option value="easy">Easy (Rookie)</option>
+              <option value="medium" selected>Medium (Pro)</option>
+              <option value="hard">Hard (Ace)</option>
+              <option value="expert">Expert (Apex)</option>
+            </select>
+          </label>
+          <label class="option-box">
+            <span>LAPS</span>
+            <select id="optLaps">
+              <option value="2">2 Laps</option>
+              <option value="3" selected>3 Laps</option>
+              <option value="5">5 Laps</option>
+            </select>
+          </label>
+          <label class="option-box">
+            <span>TRAFFIC</span>
+            <select id="optTraffic">
+              <option value="off">Off</option>
+              <option value="light" selected>Light</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="panel-footer">
+          <button class="btn btn-ghost" data-back="menu">CANCEL</button>
+          <button id="btnStartConfiguredRace" class="btn btn-primary btn-lg">START RACE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: GARAGE -->
+    <section id="screenGarage" class="screen modal-screen hidden">
+      <div class="panel panel-wide garage-panel">
+        <div class="panel-header">
+          <div>
+            <h2>GARAGE &amp; TUNING</h2>
+            <p class="panel-sub">Buy cars, customize paint &amp; spoilers, and upgrade performance</p>
+          </div>
+          <button class="btn btn-ghost" data-back="menu">BACK</button>
+        </div>
+
+        <div class="garage-layout">
+          <div class="garage-left">
+            <div class="garage-stage">
+              <canvas id="garageCanvas" width="480" height="280"></canvas>
+              <div class="garage-car-badge">
+                <span id="garageCarClass">GT</span>
+                <strong id="garageCarName">SOLARIS GT</strong>
+              </div>
+            </div>
+
+            <div class="car-stats-box">
+              <div class="stat-row">
+                <span>TOP SPEED</span>
+                <div class="stat-bar"><div id="statSpeed"></div></div>
+                <span id="statSpeedVal">80</span>
+              </div>
+              <div class="stat-row">
+                <span>ACCELERATION</span>
+                <div class="stat-bar"><div id="statAccel"></div></div>
+                <span id="statAccelVal">75</span>
+              </div>
+              <div class="stat-row">
+                <span>HANDLING / DRIFT</span>
+                <div class="stat-bar"><div id="statHandling"></div></div>
+                <span id="statHandlingVal">78</span>
+              </div>
+              <div class="stat-row">
+                <span>NITRO BOOST</span>
+                <div class="stat-bar"><div id="statNitro"></div></div>
+                <span id="statNitroVal">72</span>
+              </div>
+            </div>
+
+            <div id="garageCarAction" class="garage-action-row"></div>
+          </div>
+
+          <div class="garage-right">
+            <div class="garage-tabs">
+              <button class="tab-btn active" data-tab="cars">CARS</button>
+              <button class="tab-btn" data-tab="upgrades">UPGRADES</button>
+              <button class="tab-btn" data-tab="style">STYLE</button>
+            </div>
+
+            <div id="tabCars" class="garage-tab-content"></div>
+            <div id="tabUpgrades" class="garage-tab-content hidden"></div>
+            <div id="tabStyle" class="garage-tab-content hidden">
+              <div class="style-group">
+                <h4>PAINT FINISH</h4>
+                <div id="paintSwatches" class="swatch-grid"></div>
+              </div>
+              <div class="style-group">
+                <h4>RACING STRIPE</h4>
+                <div id="stripeOptions" class="chip-grid"></div>
+              </div>
+              <div class="style-group">
+                <h4>REAR SPOILER</h4>
+                <div id="spoilerOptions" class="chip-grid"></div>
+              </div>
+              <div class="style-group">
+                <h4>NEON UNDERGLOW</h4>
+                <div id="glowOptions" class="swatch-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: RECORDS / LEADERBOARD -->
+    <section id="screenRecords" class="screen modal-screen hidden">
+      <div class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <h2>RECORDS &amp; TROPHIES</h2>
+            <p class="panel-sub">Your best lap times, ghost data, career stats, and trophies</p>
+          </div>
+          <button class="btn btn-ghost" data-back="menu">BACK</button>
+        </div>
+        <div class="records-summary" id="recordsSummary"></div>
+        <div class="setup-section">
+          <h3>TRACK RECORDS</h3>
+          <div id="recordsTableWrap" class="table-wrap"></div>
+        </div>
+        <div class="setup-section">
+          <h3>ACHIEVEMENTS</h3>
+          <div id="achievementsGrid" class="card-grid achievement-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: SETTINGS -->
+    <section id="screenSettings" class="screen modal-screen hidden">
+      <div class="panel panel-narrow">
+        <div class="panel-header">
+          <div>
+            <h2>SETTINGS</h2>
+            <p class="panel-sub">Customize audio, display, units, and driving assists</p>
+          </div>
+          <button class="btn btn-ghost" id="btnCloseSettings">CLOSE</button>
+        </div>
+
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Speed Units</span>
+            <select id="setUnits">
+              <option value="kmh">KM/H</option>
+              <option value="mph">MPH</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Default Camera</span>
+            <select id="setCamera">
+              <option value="0">Dynamic Chase</option>
+              <option value="1">High Chase</option>
+              <option value="2">Hood / Cockpit</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Render Quality</span>
+            <select id="setQuality">
+              <option value="high">High (Full FX)</option>
+              <option value="medium">Medium (Balanced)</option>
+              <option value="low">Low (Max FPS)</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>AI Rubber-Banding</span>
+            <input type="checkbox" id="setRubberBand" checked />
+          </label>
+          <label class="setting-row">
+            <span>Show Speed Lines</span>
+            <input type="checkbox" id="setSpeedLines" checked />
+          </label>
+          <label class="setting-row">
+            <span>Touch Controls (Auto/On)</span>
+            <select id="setTouch">
+              <option value="auto">Auto-Detect</option>
+              <option value="on">Always On</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Volume Boost (Loudness)</span>
+            <input type="range" id="setMasterBoost" min="100" max="220" value="140" />
+          </label>
+          <label class="setting-row">
+            <span>SFX Volume</span>
+            <input type="range" id="setSfxVol" min="0" max="150" value="100" />
+          </label>
+          <label class="setting-row">
+            <span>Music Volume (Synthwave)</span>
+            <input type="range" id="setMusicVol" min="0" max="150" value="85" />
+          </label>
+          <label class="setting-row">
+            <span>Master Mute</span>
+            <input type="checkbox" id="setMuted" />
+          </label>
+        </div>
+
+        <div class="panel-footer">
+          <button id="btnTestSound" class="btn btn-glass">TEST AUDIO</button>
+          <button id="btnResetSave" class="btn btn-danger-outline">RESET SAVE</button>
+          <button id="btnSaveSettings" class="btn btn-primary">SAVE &amp; CLOSE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: DRIVER ACCOUNT & CLOUD SAVE -->
+    <section id="screenAccount" class="screen modal-screen hidden">
+      <div class="panel panel-narrow account-panel">
+        <div class="panel-header">
+          <div>
+            <h2>DRIVER ACCOUNT</h2>
+            <p class="panel-sub">Email cloud save — your cars, credits &amp; career persist across reinstalls</p>
+          </div>
+          <button class="btn btn-ghost" id="btnCloseAccount">CLOSE</button>
+        </div>
+
+        <div id="authBanner" class="auth-banner hidden"></div>
+
+        <!-- Logged-out View: Create Account / Sign In -->
+        <div id="authFormsView">
+          <div class="garage-tabs">
+            <button class="tab-btn active" id="tabAuthRegister" data-auth-tab="register">CREATE ACCOUNT</button>
+            <button class="tab-btn" id="tabAuthLogin" data-auth-tab="login">SIGN IN</button>
+          </div>
+
+          <form id="formRegister" class="auth-form">
+            <label class="auth-field">
+              <span>EMAIL ID</span>
+              <input type="email" id="regEmail" placeholder="driver@example.com" required autocomplete="email" />
+            </label>
+            <div class="auth-row-2">
+              <label class="auth-field">
+                <span>ACCOUNT NAME</span>
+                <input type="text" id="regName" placeholder="APEX_RACER" minlength="2" maxlength="28" required />
+              </label>
+              <label class="auth-field">
+                <span>AGE</span>
+                <input type="number" id="regAge" placeholder="21" min="5" max="120" required />
+              </label>
+            </div>
+            <label class="auth-field">
+              <span>PASSWORD</span>
+              <input type="password" id="regPass" placeholder="Min 4 characters" minlength="4" required autocomplete="new-password" />
+            </label>
+            <button type="submit" id="btnDoRegister" class="btn btn-primary btn-lg">CREATE ACCOUNT &amp; SYNC</button>
+          </form>
+
+          <form id="formLogin" class="auth-form hidden">
+            <label class="auth-field">
+              <span>EMAIL ID</span>
+              <input type="email" id="loginEmail" placeholder="driver@example.com" required autocomplete="email" />
+            </label>
+            <label class="auth-field">
+              <span>PASSWORD</span>
+              <input type="password" id="loginPass" placeholder="Enter your password" minlength="4" required autocomplete="current-password" />
+            </label>
+            <button type="submit" id="btnDoLogin" class="btn btn-primary btn-lg">SIGN IN &amp; RESTORE SAVE</button>
+          </form>
+
+          <div class="panel-footer" style="justify-content:space-between;align-items:center">
+            <span class="pill-label">CLOUD STORAGE: SQLITE</span>
+            <button type="button" id="btnGuestContinue" class="btn btn-ghost">CONTINUE AS GUEST</button>
+          </div>
+        </div>
+
+        <!-- Signed-in View: Driver Profile & Cloud Sync -->
+        <div id="authProfileView" class="hidden">
+          <div class="profile-grid">
+            <div class="profile-cell">
+              <span>ACCOUNT NAME</span>
+              <strong id="profName">DRIVER</strong>
+            </div>
+            <div class="profile-cell">
+              <span>AGE</span>
+              <strong id="profAge">21</strong>
+            </div>
+            <div class="profile-cell profile-wide">
+              <span>EMAIL ID</span>
+              <strong id="profEmail">driver@example.com</strong>
+            </div>
+            <div class="profile-cell profile-wide">
+              <span>CLOUD SAVE STATUS</span>
+              <strong style="color:var(--lime)">ACTIVE — AUTO-SYNCED TO SERVER</strong>
+            </div>
+          </div>
+
+          <div class="panel-footer" style="justify-content:space-between">
+            <button type="button" id="btnDoLogout" class="btn btn-danger-outline">SIGN OUT</button>
+            <div style="display:flex;gap:8px">
+              <button type="button" id="btnSyncNow" class="btn btn-glass">SYNC NOW</button>
+              <button type="button" id="btnProfileDone" class="btn btn-primary">DONE</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IN-GAME HUD -->
+    <div id="raceHud" class="race-hud hidden">
+      <!-- Top Left: Position, Lap, Mode Info -->
+      <div class="hud-tl">
+        <div class="hud-pos-card" id="hudPosCard">
+          <span class="pos-kicker">POS</span>
+          <div class="pos-digits">
+            <span class="pos-num" id="hudPos">1</span>
+            <span class="pos-total" id="hudPosTotal">/ 8</span>
+          </div>
+        </div>
+        <div class="hud-meta-stack">
+          <div class="hud-chip" id="hudLapWrap">
+            <span class="hud-label">LAP</span>
+            <span class="hud-val" id="hudLap">1 / 3</span>
+          </div>
+          <div class="hud-chip" id="hudModeChip">
+            <span class="hud-label" id="hudModeLabel">RACE</span>
+            <span class="hud-val" id="hudModeVal">00:00.00</span>
+          </div>
+          <div class="hud-chip delta-chip hidden" id="hudDeltaChip">
+            <span id="hudDeltaVal">+0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Center: Event Alerts (Wrong Way, Elimination, Weather, Checkpoint) -->
+      <div class="hud-tc">
+        <div id="hudAlert" class="hud-alert hidden"></div>
+        <div id="hudScoreBanner" class="hud-score-banner hidden">
+          <span class="score-label">DRIFT SCORE</span>
+          <span id="hudScoreVal">0</span>
+          <span id="hudComboVal" class="combo-pill">x1</span>
+        </div>
+        <div id="hudStandingStrip" class="hud-standing-strip"></div>
+      </div>
+
+      <!-- Top Right: Controls + Minimap -->
+      <div class="hud-tr">
+        <div class="hud-mini-btns">
+          <span class="weather-badge" id="hudWeatherBadge">CLEAR</span>
+          <button id="btnHudCam" class="hud-icon-btn" title="Switch Camera (C)">CAM</button>
+          <button id="btnHudMute" class="hud-icon-btn" title="Mute (M)">AUDIO</button>
+          <button id="btnHudPause" class="hud-icon-btn" title="Pause (P)">PAUSE</button>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimapCanvas" width="160" height="130"></canvas>
+          <div class="track-name-tag" id="hudTrackName">COASTAL SUNSET</div>
+        </div>
+      </div>
+
+      <!-- Bottom Left: Drift/Damage/Slipstream status + Ghost indicator -->
+      <div class="hud-bl">
+        <div class="car-integrity-card">
+          <div class="integrity-row">
+            <span>CHASSIS</span>
+            <span id="hudDamageText">100%</span>
+          </div>
+          <div class="integrity-bar"><div id="hudDamageFill"></div></div>
+        </div>
+        <div class="hud-tags">
+          <span id="tagTouchDrive" class="status-tag td-tag hidden">TOUCHDRIVE ON</span>
+          <span id="tagSlipstream" class="status-tag hidden">WIND DRAFT</span>
+          <span id="tagDrift" class="status-tag drift-tag hidden">DRIFTING</span>
+          <span id="tagAir" class="status-tag air-tag hidden">AIRTIME</span>
+          <span id="tagShock" class="status-tag shock-tag hidden">SHOCKWAVE READY</span>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Tachometer, Shift Lights, Speedometer, Gear, Nitro -->
+      <div class="hud-br">
+        <div class="cluster-card">
+          <div class="shift-lights" id="shiftLights">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="cluster-main">
+            <div class="rpm-gauge-wrap">
+              <svg viewBox="0 0 160 90" class="rpm-svg" aria-hidden="true">
+                <!-- Precision motorsport ticks -->
+                <g class="rpm-ticks">
+                  <line x1="20" y1="78" x2="28" y2="75" />
+                  <line x1="25" y1="53" x2="32" y2="56" />
+                  <line x1="40" y1="32" x2="46" y2="38" />
+                  <line x1="62" y1="19" x2="65" y2="27" />
+                  <line x1="88" y1="16" x2="88" y2="24" />
+                  <line x1="113" y1="23" x2="109" y2="30" />
+                  <line x1="132" y1="40" x2="125" y2="45" />
+                  <line x1="141" y1="64" x2="133" y2="65" class="tick-red" />
+                  <line x1="142" y1="78" x2="134" y2="76" class="tick-red" />
+                </g>
+                <path d="M18,78 A62,62 0 0,1 142,78" class="rpm-bg" pathLength="151" />
+                <path d="M124,33 A62,62 0 0,1 142,78" class="rpm-redzone" />
+                <path d="M18,78 A62,62 0 0,1 142,78" class="rpm-fill" id="rpmArc" pathLength="151" />
+              </svg>
+              <div class="speed-readout">
+                <span id="hudSpeed">0</span>
+                <small id="hudUnit">KM/H</small>
+              </div>
+              <div class="gear-wrap">
+                <span class="gear-lbl">GEAR</span>
+                <div class="gear-badge" id="hudGear">1</div>
+              </div>
+            </div>
+          </div>
+          <div class="nitro-wrap">
+            <div class="nitro-header">
+              <span>NITRO</span>
+              <span id="hudNitroPct">35%</span>
+            </div>
+            <div class="nitro-bar">
+              <div class="nitro-perfect-zone" title="Perfect Nitro Zone (38%-62%)"></div>
+              <div class="nitro-fill" id="hudNitroFill"></div>
+              <div class="nitro-tier-marks">
+                <span style="left:33%"></span>
+                <span style="left:66%"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Controls -->
+      <div id="touchControls" class="touch-controls hidden">
+        <div class="touch-left">
+          <button id="tcLeft" class="touch-btn">◀</button>
+          <button id="tcRight" class="touch-btn">▶</button>
+        </div>
+        <div class="touch-right">
+          <button id="tcDrift" class="touch-btn touch-drift">DRIFT</button>
+          <button id="tcNitro" class="touch-btn touch-nitro">NITRO</button>
+          <button id="tcBrake" class="touch-btn touch-brake">BRK</button>
+          <button id="tcGas" class="touch-btn touch-gas">GAS</button>
+        </div>
+      </div>
+
+      <!-- 2P Split-Screen Divider & Player 2 HUD -->
+      <div id="splitDivider" class="split-divider hidden"></div>
+      <div id="hudP2" class="hud-p2 hidden">
+        <div class="p2-top">
+          <span class="p2-tag">P2</span>
+          <span class="p2-pos" id="p2Pos">2/8</span>
+          <span class="p2-lap" id="p2Lap">LAP 1/3</span>
+        </div>
+        <div class="p2-bottom">
+          <span class="p2-speed" id="p2Speed">0 <small>KM/H</small></span>
+          <span class="gear-badge" id="p2Gear">1</span>
+          <div class="p2-nitro-bar"><div id="p2NitroFill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNTDOWN OVERLAY -->
+    <div id="countdownOverlay" class="countdown-overlay hidden">
+      <div id="countdownText" class="countdown-text">3</div>
+    </div>
+
+    <!-- REPLAY OVERLAY BAR -->
+    <div id="replayOverlay" class="hidden" style="position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:14px;background:#101318;padding:8px 16px;border:1px solid rgba(255,255,255,0.2);border-left:4px solid var(--accent)">
+      <span style="font-weight:900;font-style:italic;color:#f2f4f7;letter-spacing:1.2px;font-size:12px">RACE REPLAY</span>
+      <button id="btnExitReplay" class="btn btn-primary" style="padding:5px 12px;font-size:11px">EXIT REPLAY</button>
+    </div>
+
+    <!-- PAUSE MENU -->
+    <section id="screenPause" class="screen modal-screen hidden">
+      <div class="panel panel-narrow pause-panel">
+        <h2>PAUSED</h2>
+        <div class="pause-stats" id="pauseStats"></div>
+        <div class="pause-actions">
+          <button id="btnResume" class="btn btn-primary btn-lg">RESUME RACE</button>
+          <button id="btnRestart" class="btn btn-glass">RESTART RACE</button>
+          <button id="btnPauseSettings" class="btn btn-glass">SETTINGS</button>
+          <button id="btnQuitToMenu" class="btn btn-danger-outline">EXIT TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- POST-RACE RESULTS -->
+    <section id="screenResults" class="screen modal-screen hidden">
+      <div class="panel panel-wide results-panel">
+        <div class="results-hero">
+          <div id="resultsBadge" class="results-rank-badge">1ST</div>
+          <div>
+            <h2 id="resultsTitle">VICTORY!</h2>
+            <p id="resultsSubtitle" class="panel-sub">Coastal Sunset • Quick Race</p>
+          </div>
+        </div>
+
+        <div id="resultsRewards" class="rewards-strip"></div>
+        <div id="resultsTableWrap" class="table-wrap"></div>
+
+        <div class="panel-footer">
+          <button id="btnResultReplay" class="btn btn-glass">WATCH REPLAY</button>
+          <button id="btnResultGarage" class="btn btn-glass">GARAGE</button>
+          <button id="btnResultMenu" class="btn btn-glass">MENU</button>
+          <button id="btnResultRetry" class="btn btn-glass">RACE AGAIN</button>
+          <button id="btnResultNext" class="btn btn-primary btn-lg">NEXT RACE</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Scripts (ordered cleanly for zero-build file:// and HTTP compatibility) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/DRACOLoader.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="js/constants.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/tracks.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/models3d.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/renderer3d.js"></script>
+  <script src="js/garage3d.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
