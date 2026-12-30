@@ -1141,7 +1141,7 @@
 
       document.getElementById('btnResultNext').textContent =
         r.activeLevel
-          ? (r.levelResult?.passed && r.activeLevel.id < APEX.LEVELS.length ? `LEVEL ${r.activeLevel.id + 1}` : 'ALL LEVELS')
+          ? (r.levelResult?.passed && r.activeLevel.id < APEX.LEVELS.length ? `NEXT: LEVEL ${r.activeLevel.id + 1}` : 'ALL LEVELS')
           : (engine.raceMode === 'championship' && !r.champDone ? 'NEXT ROUND' : 'NEXT TRACK');
 
       if (r.unlocked && r.unlocked.length > 0) {
