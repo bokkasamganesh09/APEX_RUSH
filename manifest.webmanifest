@@ -1,0 +1,9 @@
+{
+  "name": "APEX RUSH — Motorsport Division",
+  "short_name": "APEX RUSH",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080a0e",
+  "theme_color": "#e10600"
+}

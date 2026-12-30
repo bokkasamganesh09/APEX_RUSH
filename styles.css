@@ -1566,3 +1566,75 @@ tr.is-player td { background: rgba(225, 6, 0, 0.15); color: #fff; font-weight: 8
   letter-spacing: 0.6px;
   color: var(--text);
 }
+
+/* ---------------- MOBILE 90° LANDSCAPE PROMPT & COMPACT LANDSCAPE ---------------- */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(8, 10, 14, 0.96);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-overlay.dismissed { display: none !important; }
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .rotate-overlay { display: flex; }
+}
+
+.rotate-card {
+  max-width: 340px;
+  background: var(--carbon-bg);
+  border: 1px solid var(--panel-border);
+  border-top: 3px solid var(--accent);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rotate-svg {
+  width: 56px;
+  height: 56px;
+  animation: rotateHint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotateHint {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.rotate-card h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.rotate-card p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .top-bar { padding: 6px 16px; }
+  .overlay-screen { padding: 48px 4vw 16px; }
+  .game-title { font-size: 46px; }
+  .menu-actions { width: 250px; gap: 4px; }
+  .menu-actions .btn-primary, .menu-actions .btn-nav { padding: 7px 12px; }
+  .quick-summary-row { display: none; }
+  .controls-legend { display: none; }
+  .touch-controls { bottom: 10px; }
+  .touch-btn { width: 52px; height: 52px; }
+  .hud-bl { bottom: 72px; width: 145px; }
+  .hud-br { bottom: 72px; }
+  .cluster-card { width: 185px; padding: 7px 10px; }
+  #hudSpeed { font-size: 30px; }
+}

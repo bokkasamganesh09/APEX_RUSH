@@ -163,6 +163,7 @@
 
     startRace(config, keepChamp = false, fromLevel = false) {
       if (!fromLevel) this.activeLevel = null;
+      this.requestMobileLandscapeAndGyro();
       APEX.Audio.init();
       this.raceMode = config.mode || 'quick';
       this.trackId = config.track || 'coastal';
@@ -602,8 +603,11 @@
         }
       }
 
-      // Handle Drift state + TouchDrive Assist (T)
+      // Handle Drift state + TouchDrive Assist (T) + Mobile 90° Landscape Tilt Steering
       let steerDir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (steerDir === 0 && st.settings?.tiltSteer !== false && Math.abs(this.tiltSteerVal || 0) > 0.01) {
+        steerDir = this.tiltSteerVal;
+      }
       if (st.touchDrive) {
         // TouchDrive: auto-centers along optimal line; A/D shifts target lane
         if (steerDir !== 0) st.tdLane = Math.max(-0.7, Math.min(0.7, st.tdLane + steerDir * dt * 1.4));
@@ -1529,7 +1533,37 @@
       window.addEventListener('blur', () => {
         this.keys = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
         this.keys2 = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
+        this.tiltSteerVal = 0;
       });
+
+      // Mobile 90-degree Landscape Gyroscope / Tilt Steering
+      this.tiltSteerVal = 0;
+      window.addEventListener('deviceorientation', e => {
+        if (e.beta == null || e.gamma == null) return;
+        const angle = (window.screen?.orientation?.angle ?? window.orientation ?? 0);
+        let rawTilt = 0;
+        if (angle === 90) rawTilt = e.beta;
+        else if (angle === -90 || angle === 270) rawTilt = -e.beta;
+        else rawTilt = e.gamma;
+        const deadzone = 4;
+        if (Math.abs(rawTilt) < deadzone) {
+          this.tiltSteerVal = 0;
+        } else {
+          const sign = rawTilt > 0 ? 1 : -1;
+          this.tiltSteerVal = sign * Math.min(1, (Math.abs(rawTilt) - deadzone) / 26);
+        }
+      });
+    }
+
+    requestMobileLandscapeAndGyro() {
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      if (!isTouch) return;
+      if (window.screen?.orientation?.lock) {
+        window.screen.orientation.lock('landscape').catch(() => {});
+      }
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
     }
   }
 

@@ -240,6 +240,7 @@
         s.rubberBand = document.getElementById('setRubberBand').checked;
         s.speedLines = document.getElementById('setSpeedLines').checked;
         s.touch = document.getElementById('setTouch').value;
+        s.tiltSteer = document.getElementById('setTiltSteer')?.checked !== false;
         s.masterBoost = parseInt(document.getElementById('setMasterBoost').value, 10) / 100;
         s.sfxVol = parseInt(document.getElementById('setSfxVol').value, 10) / 100;
         s.musicVol = parseInt(document.getElementById('setMusicVol').value, 10) / 100;
@@ -305,6 +306,9 @@
         }
       });
 
+      click('btnDismissRotate', () => {
+        document.getElementById('rotateOverlay')?.classList.add('dismissed');
+      });
       // Touch controls
       this._bindTouch('tcLeft', 'left');
       this._bindTouch('tcRight', 'right');

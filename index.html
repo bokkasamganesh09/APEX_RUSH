@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="screen-orientation" content="landscape" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <title>APEX RUSH — Motorsport Division</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -338,6 +342,10 @@
             </select>
           </label>
           <label class="setting-row">
+            <span>Mobile Tilt Steering (90° Gyro)</span>
+            <input type="checkbox" id="setTiltSteer" checked />
+          </label>
+          <label class="setting-row">
             <span>Volume Boost (Loudness)</span>
             <input type="range" id="setMasterBoost" min="100" max="220" value="140" />
           </label>
@@ -654,6 +662,19 @@
         </div>
       </div>
     </section>
+    <!-- MOBILE PORTRAIT -> 90° LANDSCAPE PROMPT -->
+    <div id="rotateOverlay" class="rotate-overlay">
+      <div class="rotate-card">
+        <svg class="rotate-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="20" y="8" width="24" height="44" rx="3" stroke="#e10600" stroke-width="2.5"/>
+          <path d="M12 36c0 10 8 18 18 18M52 28c0-10-8-18-18-18" stroke="#f2f4f7" stroke-width="2" stroke-linecap="square"/>
+          <path d="M27 57l4-3-4-3" stroke="#f2f4f7" stroke-width="2"/>
+        </svg>
+        <h3>ROTATE PHONE 90° TO LANDSCAPE</h3>
+        <p>APEX RUSH is built for horizontal 16:9 racing &amp; tilt steering.</p>
+        <button id="btnDismissRotate" class="btn btn-ghost">CONTINUE ANYWAY</button>
+      </div>
+    </div>
   </div>
 
   <!-- Scripts (ordered cleanly for zero-build file:// and HTTP compatibility) -->

@@ -41,6 +41,7 @@
       rubberBand: true,
       speedLines: true,
       touch: 'auto',
+      tiltSteer: true,
       sfxVol: 1.0,
       musicVol: 0.85,
       masterBoost: 1.4,
