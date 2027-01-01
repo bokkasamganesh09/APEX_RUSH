@@ -97,7 +97,31 @@ jobs:
               + snapshot
           )
 
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          models_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+          try:
+              with urllib.request.urlopen(models_url, timeout=30) as mresp:
+                  models_data = json.loads(mresp.read().decode("utf-8")).get("models", [])
+          except urllib.error.HTTPError as e:
+              print("Model list error:", e.code, e.read().decode("utf-8", "replace"))
+              sys.exit(1)
+
+          candidates = [
+              m["name"].replace("models/", "")
+              for m in models_data
+              if "generateContent" in m.get("supportedGenerationMethods", [])
+              and "gemini" in m.get("name", "").lower()
+              and "embedding" not in m.get("name", "").lower()
+              and "tts" not in m.get("name", "").lower()
+              and "image" not in m.get("name", "").lower()
+          ]
+          preferred = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-flash-preview", "gemini-2.0-flash"]
+          model_id = next((p for p in preferred if p in candidates), candidates[0] if candidates else "")
+          if not model_id:
+              print("No suitable Gemini generateContent model found:", candidates)
+              sys.exit(1)
+          print(f"Using Gemini model: {model_id}")
+
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
           req = urllib.request.Request(
               url,
               data=json.dumps({
@@ -107,8 +131,12 @@ jobs:
               headers={"Content-Type": "application/json"},
               method="POST",
           )
-          with urllib.request.urlopen(req, timeout=90) as resp:
-              body = json.loads(resp.read().decode("utf-8"))
+          try:
+              with urllib.request.urlopen(req, timeout=90) as resp:
+                  body = json.loads(resp.read().decode("utf-8"))
+          except urllib.error.HTTPError as e:
+              print("GenerateContent error:", e.code, e.read().decode("utf-8", "replace"))
+              sys.exit(1)
 
           raw = body["candidates"][0]["content"]["parts"][0]["text"]
           plan = json.loads(raw)
