@@ -114,28 +114,37 @@ jobs:
               and "tts" not in m.get("name", "").lower()
               and "image" not in m.get("name", "").lower()
           ]
-          preferred = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-flash-preview", "gemini-2.0-flash"]
-          model_id = next((p for p in preferred if p in candidates), candidates[0] if candidates else "")
-          if not model_id:
+          preferred = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3-pro-preview"]
+          ordered = [p for p in preferred if p in candidates] + [c for c in candidates if c not in preferred and not c.startswith(("gemini-2.0", "gemini-2.5"))] + [c for c in candidates if c not in preferred]
+          if not ordered:
               print("No suitable Gemini generateContent model found:", candidates)
               sys.exit(1)
-          print(f"Using Gemini model: {model_id}")
 
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
-          req = urllib.request.Request(
-              url,
-              data=json.dumps({
-                  "contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
-              }).encode("utf-8"),
-              headers={"Content-Type": "application/json"},
-              method="POST",
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=90) as resp:
-                  body = json.loads(resp.read().decode("utf-8"))
-          except urllib.error.HTTPError as e:
-              print("GenerateContent error:", e.code, e.read().decode("utf-8", "replace"))
+          body = None
+          for model_id in ordered[:5]:
+              print(f"Trying Gemini model: {model_id}")
+              url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps({
+                      "contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+                  }).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as resp:
+                      body = json.loads(resp.read().decode("utf-8"))
+                  break
+              except urllib.error.HTTPError as e:
+                  err_txt = e.read().decode("utf-8", "replace")
+                  print(f"Model {model_id} error:", e.code, err_txt)
+                  if e.code == 404:
+                      continue
+                  sys.exit(1)
+          if body is None:
+              print("All candidate models failed.")
               sys.exit(1)
 
           raw = body["candidates"][0]["content"]["parts"][0]["text"]
