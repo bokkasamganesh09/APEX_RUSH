@@ -2,13 +2,16 @@ name: APEX RUSH Daily Cloud Automation
 
 on:
   schedule:
-    # Daily 7:00 AM IST live check (01:30 UTC) + 10:00 AM - 1:00 PM IST automated runs (04:30-07:30 UTC)
+    # Daily 7:00 AM IST (01:30 UTC) + 10:00 AM - 1:00 PM IST automated checks (04:30-07:30 UTC)
     # Runs 100% on GitHub's cloud servers even when your laptop is off or offline.
     - cron: '30 1 * * *'
     - cron: '30 4,5,6,7 * * *'
   push:
     branches: [master]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   verify-and-report:
@@ -29,3 +32,126 @@ jobs:
 
       - name: Run full game syntax, DOM & backend API verification
         run: python scripts/verify_game.py
+
+  daily-ai-feature:
+    needs: verify-and-report
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout APEX RUSH repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate & apply daily racing feature via Gemini AI
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - << 'PY'
+          import datetime, json, os, re, subprocess, sys, urllib.request
+
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+          if not api_key:
+              print("GEMINI_API_KEY secret is not set; skipping AI feature generation.")
+              sys.exit(0)
+
+          def read_text(path, limit=18000):
+              if not os.path.exists(path):
+                  return ""
+              with open(path, "r", encoding="utf-8", errors="replace") as f:
+                  return f.read(limit)
+
+          context_files = [
+              "index.html",
+              "styles.css",
+              "js/constants.js",
+              "js/tracks.js",
+              "js/engine.js",
+              "js/renderer.js",
+              "js/renderer3d.js",
+              "js/ui.js",
+              "automation-runs.md",
+          ]
+          snapshot = "\n\n".join(
+              f"=== {p} ===\n{read_text(p)}" for p in context_files if os.path.exists(p)
+          )
+
+          prompt = (
+              "You are an expert HTML5/Three.js arcade racing game developer improving APEX RUSH.\n"
+              "Pick ONE high-impact feature inspired by Asphalt Legends or top arcade racing games "
+              "(rotating across new cars, road tracks, road features, racing physics/modules, UI/HUD, "
+              "camera modes, or responsive screen adjustments) that is NOT already in the codebase.\n"
+              "Keep zero external CDN dependencies and preserve all existing gameplay.\n"
+              "Return ONLY valid JSON with keys:\n"
+              '  "summary": "short 1-line commit title",\n'
+              '  "details": "concise markdown bullet summary for automation-runs.md",\n'
+              '  "edits": [{"path": "...", "find": "exact existing substring", "replace": "new text"}]\n\n'
+              + snapshot
+          )
+
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          req = urllib.request.Request(
+              url,
+              data=json.dumps({
+                  "contents": [{"parts": [{"text": prompt}]}],
+                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+              }).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=90) as resp:
+              body = json.loads(resp.read().decode("utf-8"))
+
+          raw = body["candidates"][0]["content"]["parts"][0]["text"]
+          plan = json.loads(raw)
+          applied = []
+          for edit in plan.get("edits", []):
+              path = edit["path"]
+              if ".." in path or path.startswith("/") or not os.path.isfile(path):
+                  continue
+              with open(path, "r", encoding="utf-8") as f:
+                  src = f.read()
+              if edit["find"] not in src:
+                  print(f"Skipping unmatched edit in {path}")
+                  continue
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(src.replace(edit["find"], edit["replace"], 1))
+              applied.append(path)
+
+          if not applied:
+              print("No edits matched; exiting cleanly.")
+              sys.exit(0)
+
+          res = subprocess.run(["python", "scripts/verify_game.py"], check=False)
+          if res.returncode != 0:
+              print("Verification failed; reverting changes.")
+              subprocess.run(["git", "checkout", "--", "."], check=True)
+              sys.exit(1)
+
+          today = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+          log_entry = f"\n## {today} — {plan.get('summary', 'Daily AI Feature')}\n- Files: {', '.join(applied)}\n- {plan.get('details', '')}\n"
+          with open("automation-runs.md", "a", encoding="utf-8") as f:
+              f.write(log_entry)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"changed=true\n")
+              out.write(f"summary={re.sub(r'[^a-zA-Z0-9 .,:_-]+', '', plan.get('summary', 'Daily AI Feature'))[:72]}\n")
+          PY
+        id: ai_step
+
+      - name: Commit & push new feature
+        if: steps.ai_step.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(auto): ${{ steps.ai_step.outputs.summary }}"
+          git push
