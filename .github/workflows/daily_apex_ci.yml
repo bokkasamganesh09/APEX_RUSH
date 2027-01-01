@@ -2,8 +2,9 @@ name: APEX RUSH Daily Cloud Automation
 
 on:
   schedule:
-    # Runs every day at 10:00 AM IST (04:30 UTC) even when your laptop is off
-    - cron: '30 4 * * *'
+    # Runs every day at 10:00 AM, 11:00 AM, 12:00 PM, and 1:00 PM IST (04:30-07:30 UTC)
+    # directly on GitHub's cloud servers even when your laptop is turned off.
+    - cron: '30 4,5,6,7 * * *'
   push:
     branches: [master]
   workflow_dispatch:
