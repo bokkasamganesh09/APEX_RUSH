@@ -1671,18 +1671,34 @@ tr.is-player td { background: rgba(225, 6, 0, 0.15); color: #fff; font-weight: 8
   .game-title { font-size: 46px; }
   .menu-actions { width: 250px; gap: 4px; }
   .menu-actions .btn-primary, .menu-actions .btn-nav { padding: 7px 12px; }
-  .quick-summary-row { display: none; }
-  .controls-legend { display: none; }
-  .touch-controls { bottom: 10px; left: 16px; right: 16px; }
+  .quick-summary-row, .controls-legend { display: none; }
+
+  /* Minimal Mobile Racing HUD: strip minimap, standing list, weather, chassis & telemetry clutter */
+  .minimap-wrap,
+  .hud-standing-strip,
+  .weather-badge,
+  #btnHudMute,
+  .car-integrity-card,
+  .telemetry-card,
+  .shift-lights { display: none !important; }
+
+  .hud-tl { top: 10px; left: 14px; }
+  .hud-tr { top: 10px; right: 14px; }
+  .hud-pos-card { padding: 5px 10px; }
+  .pos-num { font-size: 28px; }
+  .hud-bl { top: auto; bottom: 138px; left: 50%; transform: translateX(-50%); width: auto; align-items: center; }
+
+  .touch-controls { bottom: 10px; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); }
   .touch-steer { width: 64px; height: 54px; }
-  .touch-right { grid-template-columns: 58px 72px; grid-template-rows: 48px 56px; gap: 7px; }
-  /* Place Chassis & Speedometer cleanly outside Left/Right Thumb Zones */
-  .hud-bl { top: 76px; bottom: auto; left: 16px; width: 148px; }
+  .touch-spin { width: 58px; height: 34px; }
+  .touch-right { grid-template-columns: 58px 72px; grid-template-rows: 46px 56px; gap: 7px; }
+
+  /* Sleek Speed + Gear + Nitro only, dead-center between Left/Right Thumb Zones */
   .hud-br { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); }
-  .cluster-card { width: 176px; padding: 6px 9px; }
-  .rpm-gauge-wrap { height: 68px; }
-  .rpm-svg { height: 68px; }
-  #hudSpeed { font-size: 28px; }
+  .cluster-card { width: 158px; padding: 6px 10px 8px; gap: 4px; }
+  .rpm-gauge-wrap { height: 54px; }
+  .rpm-svg { height: 54px; }
+  #hudSpeed { font-size: 26px; }
 }
 
 /* ---------------- ONLINE MULTIPLAYER & GLOBAL LEADERBOARD ---------------- */
