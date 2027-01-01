@@ -4,6 +4,7 @@
 
 (function () {
   const SAVE_KEY = 'apex_rush_save_v1';
+  const SAVE_BACKUP_KEY = 'apex_rush_save_backup_v1';
   const TOKEN_KEY = 'apex_rush_token_v1';
   const PROFILE_KEY = 'apex_rush_profile_v1';
 
@@ -82,6 +83,7 @@
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
+          localStorage.setItem(SAVE_BACKUP_KEY, raw);
           this.data = mergeDefaults(JSON.parse(raw), DEFAULT_SAVE);
           // One-time migration to louder high-headroom audio defaults
           if (!this.data.settings.audioV2) {
@@ -212,8 +214,13 @@
       }
     },
 
+    _normalizeId(rawId) {
+      const s = String(rawId || '').trim();
+      return s.includes('@') ? s.toLowerCase() : s.replace(/[\s\-()]+/g, '');
+    },
+
     async register({ email, accountName, age, password }) {
-      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanEmail = this._normalizeId(email);
       try {
         const res = await fetch('/api/register', {
           method: 'POST',
@@ -247,7 +254,7 @@
     },
 
     async login({ email, password }) {
-      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanEmail = this._normalizeId(email);
       try {
         const res = await fetch('/api/login', {
           method: 'POST',

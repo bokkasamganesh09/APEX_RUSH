@@ -93,6 +93,7 @@
           <span><kbd>SHIFT</kbd> NITRO</span>
           <span><kbd>F</kbd> 360° SPIN</span>
           <span><kbd>T</kbd> TOUCHDRIVE</span>
+          <span><kbd>Y</kbd> TELEMETRY</span>
           <span><kbd>C</kbd> CAMERA</span>
           <span><kbd>H</kbd> HORN</span>
           <span><kbd>R</kbd> RESET</span>
@@ -378,7 +379,7 @@
         <div class="panel-header">
           <div>
             <h2>DRIVER ACCOUNT</h2>
-            <p class="panel-sub">Email cloud save — your cars, credits &amp; career persist across reinstalls</p>
+            <p class="panel-sub">Gmail / Mobile cloud save persists across reinstalls — Guest stays local only</p>
           </div>
           <button class="btn btn-ghost" id="btnCloseAccount">CLOSE</button>
         </div>
@@ -394,8 +395,8 @@
 
           <form id="formRegister" class="auth-form">
             <label class="auth-field">
-              <span>EMAIL ID</span>
-              <input type="email" id="regEmail" placeholder="driver@example.com" required autocomplete="email" />
+              <span>GMAIL / EMAIL OR MOBILE NUMBER</span>
+              <input type="text" id="regEmail" placeholder="driver@gmail.com or 9876543210" required autocomplete="username" />
             </label>
             <div class="auth-row-2">
               <label class="auth-field">
@@ -416,8 +417,8 @@
 
           <form id="formLogin" class="auth-form hidden">
             <label class="auth-field">
-              <span>EMAIL ID</span>
-              <input type="email" id="loginEmail" placeholder="driver@example.com" required autocomplete="email" />
+              <span>GMAIL / EMAIL OR MOBILE NUMBER</span>
+              <input type="text" id="loginEmail" placeholder="driver@gmail.com or 9876543210" required autocomplete="username" />
             </label>
             <label class="auth-field">
               <span>PASSWORD</span>
@@ -427,7 +428,7 @@
           </form>
 
           <div class="panel-footer" style="justify-content:space-between;align-items:center">
-            <span class="pill-label">CLOUD STORAGE: SQLITE</span>
+            <span class="pill-label">GUEST = LOCAL ONLY (CLEARS ON UNINSTALL)</span>
             <button type="button" id="btnGuestContinue" class="btn btn-ghost">CONTINUE AS GUEST</button>
           </div>
         </div>
@@ -444,7 +445,7 @@
               <strong id="profAge">21</strong>
             </div>
             <div class="profile-cell profile-wide">
-              <span>EMAIL ID</span>
+              <span>GMAIL / MOBILE ID</span>
               <strong id="profEmail">driver@example.com</strong>
             </div>
             <div class="profile-cell profile-wide">
@@ -591,8 +592,14 @@
         </div>
       </div>
 
-      <!-- Bottom Left: Drift/Damage/Slipstream status + Ghost indicator -->
+      <!-- Bottom Left: Drift/Damage/Slipstream status + Forza/GT Live Telemetry -->
       <div class="hud-bl">
+        <div id="telemetryCard" class="telemetry-card hidden">
+          <div class="telem-row"><span>TIRE</span><strong id="telemTire">74°C</strong></div>
+          <div class="telem-row"><span>BOOST</span><strong id="telemBoost">0 PSI</strong></div>
+          <div class="telem-row"><span>LAT G</span><strong id="telemG">0.0G</strong></div>
+          <div class="telem-row"><span>AERO</span><strong id="telemAero">0 KG</strong></div>
+        </div>
         <div class="car-integrity-card">
           <div class="integrity-row">
             <span>CHASSIS</span>
@@ -661,11 +668,14 @@
         </div>
       </div>
 
-      <!-- Mobile / Touch Controls -->
+      <!-- Mobile / Touch Controls (Asphalt / Real Racing Ergonomic Thumb Arc) -->
       <div id="touchControls" class="touch-controls hidden">
-        <div class="touch-left">
-          <button id="tcLeft" class="touch-btn">◀</button>
-          <button id="tcRight" class="touch-btn">▶</button>
+        <div class="touch-left-col">
+          <button id="tcSpin" class="touch-btn touch-spin">360°</button>
+          <div class="touch-left">
+            <button id="tcLeft" class="touch-btn touch-steer">◀</button>
+            <button id="tcRight" class="touch-btn touch-steer">▶</button>
+          </div>
         </div>
         <div class="touch-right">
           <button id="tcDrift" class="touch-btn touch-drift">DRIFT</button>
@@ -750,6 +760,16 @@
         <h3>ROTATE PHONE 90° TO LANDSCAPE</h3>
         <p>APEX RUSH is built for horizontal 16:9 racing &amp; tilt steering.</p>
         <button id="btnDismissRotate" class="btn btn-ghost">CONTINUE ANYWAY</button>
+      </div>
+    </div>
+
+    <!-- DAILY 7:00 AM IST UPDATE MAINTENANCE WINDOW (06:55 - 07:00 IST) -->
+    <div id="maintenanceOverlay" class="rotate-overlay hidden" style="display:none;z-index:95">
+      <div class="rotate-card" style="max-width:420px">
+        <div class="menu-kicker" style="color:var(--accent)">SCHEDULED ROLLOUT WINDOW</div>
+        <h3>DAILY UPDATE UNTIL 7:00 AM IST</h3>
+        <p>New APEX RUSH features are deploying right now. Gameplay unlocks automatically at 7:00 AM IST.</p>
+        <div id="maintCountdown" style="font-family:var(--font-mono);font-size:24px;font-weight:800;color:var(--gold)">05:00</div>
       </div>
     </div>
   </div>

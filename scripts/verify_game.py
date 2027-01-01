@@ -83,7 +83,24 @@ def check_server_apis() -> None:
             with urllib.request.urlopen(req_room, timeout=5) as r:
                 room = json.loads(r.read().decode("utf-8"))
                 assert len(room["code"]) == 4
-            print("OK: Cloud account, SQLite save, and online multiplayer APIs passed")
+
+            # Also verify mobile-number registration works and preserves schema
+            req_mob = urllib.request.Request(
+                f"{base}/api/register",
+                data=json.dumps({
+                    "email": "9876543210",
+                    "accountName": "MOB_RACER",
+                    "age": 25,
+                    "password": "pass1234",
+                    "save": {"cash": 2500, "level": 1},
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_mob, timeout=5) as r:
+                mob = json.loads(r.read().decode("utf-8"))
+                assert mob["profile"]["accountName"] == "MOB_RACER"
+            print("OK: Cloud account (Email + Mobile), SQLite save, and online multiplayer APIs passed")
         finally:
             httpd.shutdown()
             httpd.server_close()

@@ -93,6 +93,9 @@
         spinAngle: 0,
         touchDrive: false,
         tdLane: 0,
+        showTelemetry: false,
+        driftZoneAccum: 0,
+        inDriftZone: false,
         slipstreaming: false,
         airY: 0,
         airVel: 0,
@@ -423,6 +426,14 @@
       st.touchDrive = !st.touchDrive;
       st.tdLane = st.playerX;
       this.showAlert(st.touchDrive ? 'TOUCHDRIVE: ON' : 'TOUCHDRIVE: OFF', 'info', 1.4);
+      APEX.Audio.playClick();
+    }
+
+    toggleTelemetry() {
+      const st = this.state;
+      if (!st) return;
+      st.showTelemetry = !st.showTelemetry;
+      this.showAlert(st.showTelemetry ? 'TELEMETRY: ON' : 'TELEMETRY: OFF', 'info', 1.2);
       APEX.Audio.playClick();
     }
 
@@ -841,7 +852,29 @@
         this.ui.popup('SECRET SHORTCUT! +300', 'lime');
       }
 
-      // Forza-style Live Speed Trap Gate!
+      // Forza/NFS Corner Drift Zone Scoring
+      if (seg.driftZone) {
+        st.inDriftZone = true;
+        if (st.drifting) {
+          st.driftZoneAccum += dt * (220 + st.speedRatio * 340);
+        }
+      } else if (st.inDriftZone) {
+        st.inDriftZone = false;
+        if (st.driftZoneAccum >= 180) {
+          const zPts = Math.round(st.driftZoneAccum);
+          const zStars = zPts >= 500 ? '★★★' : zPts >= 320 ? '★★' : '★';
+          const cash = zPts >= 500 ? 180 : zPts >= 320 ? 110 : 60;
+          st.driftScore += zPts;
+          APEX.Storage.addCash(cash);
+          st.nitro = Math.min(100, st.nitro + 12);
+          this.ui.refreshHeader();
+          APEX.Audio.playNearMiss();
+          this.ui.popup(`DRIFT ZONE ${zPts} ${zStars} +$${cash}`, 'gold');
+        }
+        st.driftZoneAccum = 0;
+      }
+
+      // Roadside Speed Trap Gates
       if (seg.speedTrap && (!st._lastTrapIdx || st._lastTrapIdx !== seg.index)) {
         st._lastTrapIdx = seg.index;
         const kmh = Math.round(st.speedRatio * 290);
@@ -1636,6 +1669,7 @@
           if (k === 'c' && this.mode === 'racing') this.cycleCamera();
           else if (k === 'f' && this.mode === 'racing') this.triggerFlatSpin();
           else if (k === 't' && this.mode === 'racing') this.toggleTouchDrive();
+          else if (k === 'y' && this.mode === 'racing') this.toggleTelemetry();
           else if (k === 'r' && this.mode === 'racing') this.resetCarOnTrack();
           else if (k === 'h') APEX.Audio.playHorn();
           else if ((k === 'p' || k === 'escape')) {

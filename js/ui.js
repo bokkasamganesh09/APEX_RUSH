@@ -88,6 +88,11 @@
         hudDamageFill: document.getElementById('hudDamageFill'),
         tagSlipstream: document.getElementById('tagSlipstream'),
         tagTouchDrive: document.getElementById('tagTouchDrive'),
+        telemetryCard: document.getElementById('telemetryCard'),
+        telemTire: document.getElementById('telemTire'),
+        telemBoost: document.getElementById('telemBoost'),
+        telemG: document.getElementById('telemG'),
+        telemAero: document.getElementById('telemAero'),
         tagDrift: document.getElementById('tagDrift'),
         tagAir: document.getElementById('tagAir'),
         tagShock: document.getElementById('tagShock'),
@@ -323,6 +328,7 @@
         document.getElementById('rotateOverlay')?.classList.add('dismissed');
       });
       // Touch controls
+      click('tcSpin', () => this.engine && this.engine.triggerFlatSpin());
       this._bindTouch('tcLeft', 'left');
       this._bindTouch('tcRight', 'right');
       this._bindTouch('tcGas', 'gas');
@@ -1137,6 +1143,25 @@
       if (c.gear !== gear) {
         c.gear = gear;
         this.el.hudGear.textContent = gear;
+      }
+
+      // Forza/GT Live Telemetry Overlay (Y)
+      if (this.el.telemetryCard) {
+        const showT = !!st.showTelemetry;
+        if (c.showT !== showT) {
+          c.showT = showT;
+          this.el.telemetryCard.classList.toggle('hidden', !showT);
+        }
+        if (showT) {
+          const tire = `${Math.round(70 + st.speedRatio * 34 + (st.drifting ? 18 : 0))}°C`;
+          const boost = `${Math.round((st.nitroActive ? 26 : 14) * Math.min(1, st.speedRatio + 0.15))} PSI`;
+          const latG = `${(Math.abs(st.playerSteer || 0) * st.speedRatio * 1.9).toFixed(1)}G`;
+          const aero = `${Math.round(st.speedRatio * st.speedRatio * 240)} KG`;
+          if (c.tTire !== tire) { c.tTire = tire; this.el.telemTire.textContent = tire; }
+          if (c.tBoost !== boost) { c.tBoost = boost; this.el.telemBoost.textContent = boost; }
+          if (c.tG !== latG) { c.tG = latG; this.el.telemG.textContent = latG; }
+          if (c.tAero !== aero) { c.tAero = aero; this.el.telemAero.textContent = aero; }
+        }
       }
 
       // RPM SVG arc (diffed)

@@ -1390,11 +1390,53 @@ tr.is-player td { background: rgba(225, 6, 0, 0.15); color: #fff; font-weight: 8
 .reward-box span { display: block; font-family: var(--font-mono); font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: 1px; }
 .reward-box strong { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 900; margin-top: 2px; color: var(--text); }
 
-/* ---------------- TOUCH & SPLIT-SCREEN HUD ---------------- */
-.touch-controls { position: absolute; bottom: 18px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 15; }
-.touch-left, .touch-right { display: flex; gap: 8px; pointer-events: auto; }
-.touch-btn { width: 58px; height: 58px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(13, 16, 22, 0.88); color: #fff; font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
-.touch-btn:active, .touch-btn.pressed { background: var(--accent); border-color: var(--accent); }
+/* ---------------- TOUCH & SPLIT-SCREEN HUD (Asphalt / Real Racing Thumb Arc) ---------------- */
+.touch-controls {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 16;
+}
+.touch-left-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: auto;
+}
+.touch-left { display: flex; gap: 10px; pointer-events: auto; }
+.touch-right {
+  display: grid;
+  grid-template-columns: 64px 78px;
+  grid-template-rows: 52px 62px;
+  gap: 8px;
+  pointer-events: auto;
+}
+.touch-btn {
+  width: 62px;
+  height: 58px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(11, 14, 20, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.touch-steer { width: 70px; height: 60px; font-size: 16px; }
+.touch-spin { width: 62px; height: 38px; font-size: 10px; border-color: var(--gold); color: var(--gold); }
+.touch-right .touch-btn { width: 100%; height: 100%; }
+.touch-gas { border-color: var(--lime); border-bottom: 3px solid var(--lime); }
+.touch-nitro { border-color: var(--accent); border-top: 3px solid var(--accent); }
+.touch-drift { border-color: var(--warn); }
+.touch-btn:active, .touch-btn.pressed { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 @media (max-width: 920px) { .hud-standing-strip { display: none; } }
 @media (max-width: 720px) {
@@ -1623,7 +1665,7 @@ tr.is-player td { background: rgba(225, 6, 0, 0.15); color: #fff; font-weight: 8
   line-height: 1.4;
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 520px) and (orientation: landscape) {
   .top-bar { padding: 6px 16px; }
   .overlay-screen { padding: 48px 4vw 16px; }
   .game-title { font-size: 46px; }
@@ -1631,15 +1673,41 @@ tr.is-player td { background: rgba(225, 6, 0, 0.15); color: #fff; font-weight: 8
   .menu-actions .btn-primary, .menu-actions .btn-nav { padding: 7px 12px; }
   .quick-summary-row { display: none; }
   .controls-legend { display: none; }
-  .touch-controls { bottom: 10px; }
-  .touch-btn { width: 52px; height: 52px; }
-  .hud-bl { bottom: 72px; width: 145px; }
-  .hud-br { bottom: 72px; }
-  .cluster-card { width: 185px; padding: 7px 10px; }
-  #hudSpeed { font-size: 30px; }
+  .touch-controls { bottom: 10px; left: 16px; right: 16px; }
+  .touch-steer { width: 64px; height: 54px; }
+  .touch-right { grid-template-columns: 58px 72px; grid-template-rows: 48px 56px; gap: 7px; }
+  /* Place Chassis & Speedometer cleanly outside Left/Right Thumb Zones */
+  .hud-bl { top: 76px; bottom: auto; left: 16px; width: 148px; }
+  .hud-br { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); }
+  .cluster-card { width: 176px; padding: 6px 9px; }
+  .rpm-gauge-wrap { height: 68px; }
+  .rpm-svg { height: 68px; }
+  #hudSpeed { font-size: 28px; }
 }
 
 /* ---------------- ONLINE MULTIPLAYER & GLOBAL LEADERBOARD ---------------- */
+.telemetry-card {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 10px;
+  padding: 7px 10px;
+  background: var(--carbon-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3px solid var(--gold);
+  box-shadow: var(--specular);
+  border-radius: var(--radius-sm);
+}
+
+.telem-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+.telem-row span { color: var(--muted); }
+.telem-row strong { color: #ffffff; font-weight: 800; }
+
 .online-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

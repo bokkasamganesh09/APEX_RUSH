@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import string
@@ -255,7 +256,8 @@ class ApexHandler(SimpleHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body."})
                 return
 
-            email = str(data.get("email", "")).strip().lower()
+            raw_id = str(data.get("email", "")).strip()
+            email = raw_id.lower() if "@" in raw_id else re.sub(r"[\s\-()]+", "", raw_id)
             password = str(data.get("password", ""))
             account_name = str(data.get("accountName", "")).strip()
             try:
@@ -263,8 +265,10 @@ class ApexHandler(SimpleHTTPRequestHandler):
             except (TypeError, ValueError):
                 age = 0
 
-            if "@" not in email or "." not in email.split("@")[-1] or len(email) < 5:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Enter a valid Email ID."})
+            is_email = "@" in email and "." in email.split("@")[-1] and len(email) >= 5
+            is_phone = bool(re.fullmatch(r"\+?\d{8,15}", email))
+            if not is_email and not is_phone:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Enter a valid Gmail/Email ID or 8-15 digit Mobile Number."})
                 return
             if len(account_name) < 2 or len(account_name) > 28:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Account Name must be 2-28 characters."})
@@ -289,7 +293,7 @@ class ApexHandler(SimpleHTTPRequestHandler):
             with _db_connect() as conn:
                 existing = conn.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()
                 if existing:
-                    self._send_json(HTTPStatus.CONFLICT, {"error": "An account with this Email ID already exists. Please sign in."})
+                    self._send_json(HTTPStatus.CONFLICT, {"error": "An account with this Email/Mobile already exists. Please sign in."})
                     return
 
                 cur = conn.execute(
@@ -327,10 +331,11 @@ class ApexHandler(SimpleHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body."})
                 return
 
-            email = str(data.get("email", "")).strip().lower()
+            raw_id = str(data.get("email", "")).strip()
+            email = raw_id.lower() if "@" in raw_id else re.sub(r"[\s\-()]+", "", raw_id)
             password = str(data.get("password", ""))
             if not email or not password:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Email ID and Password are required."})
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Email/Mobile and Password are required."})
                 return
 
             with _db_connect() as conn:

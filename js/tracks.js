@@ -36,6 +36,7 @@
         ramp: null,       // { laneX: -0.5..0.5, barrel: boolean }
         shortcutGate: null,// { laneX: -0.8..0.8, taken: false }
         speedTrap: null,  // { targetKmh, passed: false }
+        driftZone: false, // Forza/NFS corner drift zone
         nitroBottle: null,// { laneX: -0.5..0.5, super: boolean, taken: false }
         obstacles: [],    // [{ id, type, laneX, destroyed: false }]
         puddle: null,     // { laneX: -0.6..0.6, width: 0.45 }
@@ -234,6 +235,11 @@
       if (i > 35 && absC >= 3.2 && i % 44 === 0 && !seg.ramp) {
         const apexSide = seg.curve > 0 ? 0.78 : -0.78;
         seg.shortcutGate = { laneX: apexSide, taken: false };
+      }
+
+      // Forza/NFS Corner Drift Zones on high-angle curves
+      if (i > 30 && absC >= 2.8 && (i % 90) < 16) {
+        seg.driftZone = true;
       }
 
       // Asphalt-style Glowing Launch Ramps & Barrel-Roll Ramps
