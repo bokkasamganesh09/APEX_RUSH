@@ -84,6 +84,24 @@ html, body {
 #screenFx.hit-flash { background: rgba(225, 6, 0, 0.22); }
 #screenFx.lightning-flash { background: rgba(225, 238, 255, 0.45); }
 
+.speed-lines-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(255, 255, 255, 0.15) 80%, rgba(0, 229, 255, 0.25) 100%);
+  transition: opacity 0.2s ease;
+}
+.speed-lines-overlay.active {
+  opacity: 1;
+  animation: speedPulse 0.4s infinite alternate;
+}
+@keyframes speedPulse {
+  0% { transform: scale(1); opacity: 0.8;
+  100% { transform: scale(1.03); opacity: 1;
+}
+
 #popupLayer {
   position: absolute;
   inset: 0;

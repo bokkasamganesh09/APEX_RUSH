@@ -414,6 +414,12 @@
       ctx.restore();
 
       // 6. Screen-space Speed Lines & Slipstream streaks
+      const speedLinesEl = document.getElementById('speedLinesOverlay');
+      if (speedLinesEl) {
+        speedLinesEl.classList.toggle('active', state.nitroActive || state.speedRatio > 0.85);
+      }
+
+      // 6. Screen-space Speed Lines & Slipstream streaks
       if ((state.settings.speedLines && state.speedRatio > 0.72) || state.nitroActive || state.slipstreaming) {
         this._drawSpeedLines(ctx, w, h, state);
       }
