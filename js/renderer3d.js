@@ -526,6 +526,28 @@
           this.worldGroup.add(gMesh);
         }
 
+        // Forza-style Speed Trap Laser Pylons
+        if (seg.speedTrap) {
+          const trapGrp = new THREE.Group();
+          const postGeo = new THREE.BoxGeometry(0.45, 5.2, 0.45);
+          const postMat = new THREE.MeshStandardMaterial({ color: 0x1a1e28, metalness: 0.7, roughness: 0.3 });
+          const camMat = new THREE.MeshBasicMaterial({ color: 0xd4af37 });
+          const beamMat = new THREE.MeshBasicMaterial({ color: 0xe10600, transparent: true, opacity: 0.75 });
+          [-HALF_W - 0.6, HALF_W + 0.6].forEach(px => {
+            const post = new THREE.Mesh(postGeo, postMat);
+            post.position.set(px, 2.6, 0);
+            const cam = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), camMat);
+            cam.position.set(px, 5.2, 0);
+            trapGrp.add(post, cam);
+          });
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 1.2, 0.18, 0.18), beamMat);
+          beam.position.set(0, 5.2, 0);
+          trapGrp.add(beam);
+          trapGrp.position.copy(f.pos);
+          trapGrp.rotation.y = yaw;
+          this.worldGroup.add(trapGrp);
+        }
+
         // Ice / Rock / Neon Tunnels
         if (seg.isTunnel) {
           const tMesh = APEX.Models3D.buildTunnelArch3D(meta);
@@ -740,11 +762,17 @@
         pUD.headlightGroup.visible = meta.isNight || weather.nightShift >= 0.25;
       }
       pUD.flameMeshes.forEach(fm => {
-        fm.visible = state.nitroActive;
-        if (state.nitroActive) {
+        const showFlame = state.nitroActive || state.backfireTimer > 0;
+        fm.visible = showFlame;
+        if (showFlame) {
           const flick = 0.85 + Math.sin(t * 55) * 0.3;
-          fm.scale.set(1, flick * (state.shockwaveTimer > 0 ? 1.55 : 1), 1);
-          pUD.flameMat.color.setHex(state.shockwaveTimer > 0 ? 0xff5cf4 : 0x00e5ff);
+          if (state.nitroActive) {
+            fm.scale.set(1, flick * (state.shockwaveTimer > 0 ? 1.55 : 1), 1);
+            pUD.flameMat.color.setHex(state.shockwaveTimer > 0 ? 0xff5cf4 : state.perfectNitroTimer > 0 ? 0x38bdf8 : 0x00e5ff);
+          } else {
+            fm.scale.set(0.75, flick * 0.65, 0.75);
+            pUD.flameMat.color.setHex(0xff6a00);
+          }
         }
       });
 

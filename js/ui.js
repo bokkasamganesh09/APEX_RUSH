@@ -61,6 +61,7 @@
           setup: document.getElementById('screenSetup'),
           garage: document.getElementById('screenGarage'),
           records: document.getElementById('screenRecords'),
+          online: document.getElementById('screenOnline'),
           settings: document.getElementById('screenSettings'),
           account: document.getElementById('screenAccount'),
           pause: document.getElementById('screenPause'),
@@ -113,6 +114,7 @@
       click('btnSelectMode', () => { this.renderSetup(); this.showScreen('setup'); });
       click('btnOpenGarage', () => { this.garagePreviewCarId = APEX.Storage.data.selectedCar; this.renderGarage(); this.showScreen('garage'); this._startGarageLoop(); });
       click('btnOpenRecords', () => { this.renderRecords(); this.showScreen('records'); });
+      click('btnOpenOnline', () => { this.openOnlineScreen(); });
       click('btnOpenSettings', () => { this.loadSettingsForm(); this.showScreen('settings'); });
       click('btnAudioQuick', () => this.toggleMute());
 
@@ -121,10 +123,21 @@
         btn.addEventListener('click', () => {
           APEX.Audio.playClick();
           this._stopGarageLoop();
+          this._stopOnlinePoll();
           this.refreshQuickSummary();
           this.showScreen('menu');
         });
       });
+
+      // Online Multiplayer & Global Leaderboard
+      click('btnRefreshRooms', () => this._loadOnlineBrowser());
+      click('btnCreateRoom', () => this._createOnlineRoom());
+      click('btnJoinRoomCode', () => {
+        const code = (document.getElementById('onlineRoomCodeInput')?.value || '').trim().toUpperCase();
+        if (code) this._joinOnlineRoom(code);
+      });
+      click('btnLeaveRoom', () => this._leaveOnlineRoom());
+      click('btnStartOnlineRace', () => this._startOnlineRoom());
 
       // Setup
       click('btnStartConfiguredRace', () => {
@@ -452,6 +465,190 @@
         document.getElementById('profName').textContent = prof.accountName.toUpperCase();
         document.getElementById('profAge').textContent = prof.age;
         document.getElementById('profEmail').textContent = prof.email;
+      }
+    }
+
+    openOnlineScreen() {
+      this._setOnlineBanner('');
+      this._onlineRoom = null;
+      this._onlinePlayerId = null;
+      document.getElementById('onlineBrowserView')?.classList.remove('hidden');
+      document.getElementById('onlineLobbyView')?.classList.add('hidden');
+      this.showScreen('online');
+      this._loadOnlineBrowser();
+    }
+
+    _setOnlineBanner(msg, kind = '') {
+      const b = document.getElementById('onlineBanner');
+      if (!b) return;
+      if (!msg) { b.className = 'auth-banner hidden'; b.textContent = ''; }
+      else { b.className = `auth-banner ${kind}`.trim(); b.textContent = msg; }
+    }
+
+    async _loadOnlineBrowser() {
+      const roomsWrap = document.getElementById('onlineRoomsList');
+      const boardWrap = document.getElementById('globalBoardWrap');
+      try {
+        const [rRes, bRes] = await Promise.all([fetch('/api/rooms'), fetch('/api/leaderboard')]);
+        if (!rRes.ok || !bRes.ok) throw new Error('Offline');
+        const rJson = await rRes.json();
+        const bJson = await bRes.json();
+        const rooms = rJson.rooms || [];
+        roomsWrap.innerHTML = rooms.length === 0
+          ? '<div class="online-room-row"><span style="color:var(--muted)">No active lobbies. Create one to race!</span></div>'
+          : rooms.map(r => `
+              <div class="online-room-row">
+                <div><strong>ROOM ${r.code}</strong> · <span style="color:var(--muted)">${r.trackId.toUpperCase()} · ${r.playerCount}/8</span></div>
+                <button class="btn btn-primary" style="padding:4px 10px;font-size:10px" data-join-code="${r.code}">JOIN</button>
+              </div>
+            `).join('');
+        roomsWrap.querySelectorAll('[data-join-code]').forEach(btn => {
+          btn.addEventListener('click', () => this._joinOnlineRoom(btn.dataset.joinCode));
+        });
+
+        const board = bJson.leaderboard || [];
+        boardWrap.innerHTML = `
+          <table>
+            <thead><tr><th>#</th><th>DRIVER</th><th>LVL</th><th>WINS</th><th>STARS</th></tr></thead>
+            <tbody>${board.length ? board.map((d, i) => `
+              <tr><td>${i + 1}</td><td>${d.name}</td><td>${d.level}</td><td>${d.wins}</td><td>${d.stars}</td></tr>
+            `).join('') : '<tr><td colspan="5" style="color:var(--muted)">No ranked drivers yet.</td></tr>'}</tbody>
+          </table>
+        `;
+      } catch (e) {
+        this._setOnlineBanner('Online Multiplayer server is active on localhost:8765 (static CDN shows local mode).', 'err');
+        if (roomsWrap) roomsWrap.innerHTML = '<div class="online-room-row"><span style="color:var(--muted)">Connect to game server for live rooms.</span></div>';
+        if (boardWrap) boardWrap.innerHTML = '<div style="padding:10px;color:var(--muted);font-size:11px">Global leaderboard requires live server.</div>';
+      }
+    }
+
+    _onlineDriverInfo() {
+      const prof = APEX.Storage.getProfile();
+      const carId = APEX.Storage.data.selectedCar;
+      return {
+        name: prof?.accountName || `DRIVER_${Math.floor(100 + Math.random() * 899)}`,
+        carId,
+        style: APEX.Storage.getCarStyle(carId),
+      };
+    }
+
+    async _createOnlineRoom() {
+      try {
+        const trackId = document.getElementById('onlineTrack')?.value || 'coastal';
+        const res = await fetch('/api/rooms/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...this._onlineDriverInfo(), trackId, laps: 2 }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Could not create room');
+        this._enterOnlineLobby(json.room, json.playerId);
+      } catch (e) {
+        this._setOnlineBanner(e.message || 'Online server unavailable.', 'err');
+      }
+    }
+
+    async _joinOnlineRoom(code) {
+      try {
+        const res = await fetch('/api/rooms/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...this._onlineDriverInfo(), code }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Could not join room');
+        this._enterOnlineLobby(json.room, json.playerId);
+      } catch (e) {
+        this._setOnlineBanner(e.message || 'Could not join room.', 'err');
+      }
+    }
+
+    _enterOnlineLobby(room, playerId) {
+      this._onlineRoom = room;
+      this._onlinePlayerId = playerId;
+      document.getElementById('onlineBrowserView')?.classList.add('hidden');
+      document.getElementById('onlineLobbyView')?.classList.remove('hidden');
+      this._renderOnlineLobby(room);
+      this._stopOnlinePoll();
+      this._onlinePollTimer = setInterval(() => this._pollOnlineLobby(), 750);
+    }
+
+    _renderOnlineLobby(room) {
+      document.getElementById('lobbyCodeDisplay').textContent = room.code;
+      const tr = APEX.TRACK_CATALOG.find(t => t.id === room.trackId);
+      document.getElementById('lobbyTrackDisplay').textContent = (tr ? tr.name : room.trackId).toUpperCase();
+      const isHost = room.hostId === this._onlinePlayerId;
+      document.getElementById('btnStartOnlineRace')?.classList.toggle('hidden', !isHost);
+      document.getElementById('lobbyWaitMsg').textContent = isHost
+        ? 'You are the host. Start the race anytime or share the Room Code!'
+        : 'Waiting for host to start the race...';
+      document.getElementById('lobbyPlayersList').innerHTML = (room.players || []).map(p => `
+        <div class="online-player-card">
+          <strong>${p.name}${p.id === this._onlinePlayerId ? ' (YOU)' : ''}</strong>
+          <span>${p.id === room.hostId ? 'HOST · ' : ''}${String(p.carId || 'solaris').toUpperCase()}</span>
+        </div>
+      `).join('');
+    }
+
+    async _pollOnlineLobby() {
+      if (!this._onlineRoom || !this._onlinePlayerId) return;
+      try {
+        const res = await fetch('/api/rooms/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: this._onlineRoom.code, playerId: this._onlinePlayerId }),
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json.room) return;
+        this._onlineRoom = json.room;
+        this._renderOnlineLobby(json.room);
+        if (json.room.status === 'racing') {
+          this._stopOnlinePoll();
+          this.engine.startRace({
+            mode: 'online',
+            track: json.room.trackId,
+            weather: 'clear',
+            difficulty: 'medium',
+            laps: json.room.laps || 2,
+            traffic: 'off',
+            onlineRoom: json.room,
+            onlinePlayerId: this._onlinePlayerId,
+          });
+        }
+      } catch (e) {}
+    }
+
+    async _startOnlineRoom() {
+      if (!this._onlineRoom || !this._onlinePlayerId) return;
+      await fetch('/api/rooms/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: this._onlineRoom.code, playerId: this._onlinePlayerId }),
+      });
+      this._pollOnlineLobby();
+    }
+
+    async _leaveOnlineRoom() {
+      this._stopOnlinePoll();
+      if (this._onlineRoom && this._onlinePlayerId) {
+        await fetch('/api/rooms/leave', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: this._onlineRoom.code, playerId: this._onlinePlayerId }),
+        }).catch(() => {});
+      }
+      this._onlineRoom = null;
+      this._onlinePlayerId = null;
+      document.getElementById('onlineLobbyView')?.classList.add('hidden');
+      document.getElementById('onlineBrowserView')?.classList.remove('hidden');
+      this._loadOnlineBrowser();
+    }
+
+    _stopOnlinePoll() {
+      if (this._onlinePollTimer) {
+        clearInterval(this._onlinePollTimer);
+        this._onlinePollTimer = null;
       }
     }
 

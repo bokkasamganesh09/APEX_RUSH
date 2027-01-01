@@ -1,0 +1,29 @@
+name: APEX RUSH Daily Cloud Automation
+
+on:
+  schedule:
+    # Runs every day at 10:00 AM IST (04:30 UTC) even when your laptop is off
+    - cron: '30 4 * * *'
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  verify-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout APEX RUSH repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run full game syntax, DOM & backend API verification
+        run: python scripts/verify_game.py

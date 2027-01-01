@@ -88,6 +88,7 @@
         nitroActive: false,
         shockwaveTimer: 0,
         perfectNitroTimer: 0,
+        backfireTimer: 0,
         flatSpinTimer: 0,
         spinAngle: 0,
         touchDrive: false,
@@ -257,9 +258,35 @@
         };
       }
 
-      // Spawn AI rivals & civilian traffic
-      const rivalCount = this.raceMode === 'timetrial' ? 0 : this.raceMode === 'endless' ? 3 : this.raceMode === 'split' ? 6 : this.raceMode === 'police' ? 5 : 7;
-      this._spawnRivals(rivalCount, this.difficultyId);
+      // Spawn AI rivals & civilian traffic (or remote online players)
+      if (this.raceMode === 'online' && config.onlineRoom) {
+        this.state.isOnline = true;
+        this.state.onlineRoomCode = config.onlineRoom.code;
+        this.state.onlinePlayerId = config.onlinePlayerId;
+        this.state.rivals = (config.onlineRoom.players || [])
+          .filter(p => p.id !== config.onlinePlayerId)
+          .map((p, idx) => ({
+            id: p.id,
+            name: p.name || `DRIVER ${idx + 1}`,
+            carId: p.carId || 'solaris',
+            style: p.style || { paint: '#38bdf8', stripe: 'center', spoiler: 'gt', glow: '#38bdf8' },
+            color: '#38bdf8',
+            isRemote: true,
+            z: 200 + idx * 140,
+            totalProgress: 200 + idx * 140,
+            offset: idx % 2 === 0 ? -0.45 : 0.45,
+            speed: 0,
+            lap: 1,
+            nitro: false,
+            braking: false,
+            eliminated: false,
+            finished: false,
+            finishTime: 0,
+          }));
+      } else {
+        const rivalCount = this.raceMode === 'timetrial' ? 0 : this.raceMode === 'endless' ? 3 : this.raceMode === 'split' ? 6 : this.raceMode === 'police' ? 5 : 7;
+        this._spawnRivals(rivalCount, this.difficultyId);
+      }
       this._spawnTraffic(this.trafficPref);
 
       // Police Chase Mode: convert first 3 rivals into Police Interceptors + add roadblocks!
@@ -470,6 +497,7 @@
       if (st.alertTimer > 0) st.alertTimer = Math.max(0, st.alertTimer - dt);
       if (st.shockwaveTimer > 0) st.shockwaveTimer = Math.max(0, st.shockwaveTimer - dt);
       if (st.perfectNitroTimer > 0) st.perfectNitroTimer = Math.max(0, st.perfectNitroTimer - dt);
+      if (st.backfireTimer > 0) st.backfireTimer = Math.max(0, st.backfireTimer - dt);
       if (st.flatSpinTimer > 0) {
         st.flatSpinTimer = Math.max(0, st.flatSpinTimer - dt);
         st.spinAngle = (1 - st.flatSpinTimer / 0.55) * Math.PI * 2;
@@ -707,7 +735,7 @@
         st.nitroActive = false;
       }
 
-      // Acceleration / Braking / Top Speed
+      // Acceleration / Braking / Top Speed + NFS Exhaust Backfire Pops
       st.braking = inp.brake;
       const topSpeed = st.maxSpeed * (st.nitroActive ? st.nitroPower : 1.0) * (st.slipstreaming ? 1.09 : 1.0) * (st.shockwaveTimer > 0 ? 1.12 : 1.0) * (st.perfectNitroTimer > 0 ? 1.08 : 1.0);
       if (inp.gas) {
@@ -718,6 +746,13 @@
       } else {
         st.speed -= st.accelRate * 0.36 * dt;
       }
+      const curGear = Math.min(6, Math.max(1, Math.floor((st.speed / st.maxSpeed) * 5.6) + 1));
+      if ((curGear > (st._lastGear || 1) && curGear >= 2) || (!inp.gas && st._wasGas && st.speedRatio > 0.62 && st.backfireTimer <= 0)) {
+        st.backfireTimer = 0.16;
+        APEX.Audio.playBackfire();
+      }
+      st._lastGear = curGear;
+      st._wasGas = !!inp.gas;
 
       // Off-road drag
       st.offRoad = Math.abs(st.playerX) > 1.04;
@@ -804,6 +839,20 @@
         st.driftScore += 300 * st.combo;
         APEX.Audio.playBoostPad();
         this.ui.popup('SECRET SHORTCUT! +300', 'lime');
+      }
+
+      // Forza-style Live Speed Trap Gate!
+      if (seg.speedTrap && (!st._lastTrapIdx || st._lastTrapIdx !== seg.index)) {
+        st._lastTrapIdx = seg.index;
+        const kmh = Math.round(st.speedRatio * 290);
+        const tgt = seg.speedTrap.targetKmh || 220;
+        const stars = kmh >= tgt ? '★★★' : kmh >= tgt * 0.85 ? '★★' : '★';
+        const bonus = kmh >= tgt ? 200 : kmh >= tgt * 0.85 ? 120 : 60;
+        APEX.Storage.addCash(bonus);
+        st.nitro = Math.min(100, st.nitro + 12);
+        this.ui.refreshHeader();
+        APEX.Audio.playNearMiss();
+        this.ui.popup(`SPEED TRAP ${kmh} KM/H ${stars} +$${bonus}`, 'gold');
       }
 
       // Destructible 3D Road Obstacles (cones, crates, barrels, barriers!)
@@ -940,6 +989,7 @@
         this._updatePlayer2(dt);
       }
       this._updateRivals(dt, false);
+      if (st.isOnline) this._syncOnline(dt);
       this._updateTraffic(dt);
       this._handleInteractions(dt);
       this._rebuildSegmentCars();
@@ -1120,6 +1170,11 @@
 
       for (const r of st.rivals) {
         if (r.eliminated) continue;
+        if (r.isRemote) {
+          r.z = (r.z + (r.speed || 0) * dt) % this.track.trackLength;
+          r.totalProgress += (r.speed || 0) * dt;
+          continue;
+        }
         const segIdx = Math.floor(r.z / SEGMENT_LENGTH) % this.track.totalSegments;
         const seg = this.track.segments[segIdx];
         const curvePenalty = 1 - Math.min(0.24, Math.abs(seg.curve) * 0.032);
@@ -1165,6 +1220,70 @@
           }
         }
       }
+    }
+
+    _syncOnline(dt) {
+      const st = this.state;
+      this._onlineSyncAccum = (this._onlineSyncAccum || 0) + dt;
+      if (this._onlineSyncAccum < 0.07 || this._onlineSyncBusy) return;
+      this._onlineSyncAccum = 0;
+      this._onlineSyncBusy = true;
+      fetch('/api/rooms/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: st.onlineRoomCode,
+          playerId: st.onlinePlayerId,
+          z: st.position,
+          offset: st.playerX,
+          speed: st.speed,
+          lap: st.lap,
+          totalProgress: st.totalProgress,
+          nitroActive: st.nitroActive,
+          braking: st.braking,
+          finished: false,
+          finishTime: st.raceTime,
+        }),
+      })
+        .then(r => (r.ok ? r.json() : null))
+        .then(json => {
+          if (!json || !json.room || !this.state.isOnline) return;
+          for (const p of json.room.players || []) {
+            if (p.id === this.state.onlinePlayerId) continue;
+            let r = this.state.rivals.find(x => x.id === p.id);
+            if (!r) {
+              r = {
+                id: p.id,
+                name: p.name,
+                carId: p.carId || 'solaris',
+                style: p.style || { paint: '#38bdf8' },
+                color: '#38bdf8',
+                isRemote: true,
+                z: p.z || 0,
+                offset: p.offset || 0,
+                speed: p.speed || 0,
+                lap: p.lap || 1,
+                totalProgress: p.totalProgress || 0,
+                eliminated: false,
+                finished: false,
+                finishTime: 0,
+              };
+              this.state.rivals.push(r);
+            } else {
+              r.z = p.z ?? r.z;
+              r.offset += ((p.offset ?? r.offset) - r.offset) * 0.55;
+              r.speed = p.speed ?? r.speed;
+              r.lap = p.lap ?? r.lap;
+              r.totalProgress = p.totalProgress ?? r.totalProgress;
+              r.nitro = !!p.nitroActive;
+              r.braking = !!p.braking;
+              r.finished = !!p.finished;
+              r.finishTime = p.finishTime || 0;
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => { this._onlineSyncBusy = false; });
     }
 
     _updateTraffic(dt) {

@@ -35,6 +35,7 @@
         boostPad: null,   // { laneX: -0.5..0.5 }
         ramp: null,       // { laneX: -0.5..0.5, barrel: boolean }
         shortcutGate: null,// { laneX: -0.8..0.8, taken: false }
+        speedTrap: null,  // { targetKmh, passed: false }
         nitroBottle: null,// { laneX: -0.5..0.5, super: boolean, taken: false }
         obstacles: [],    // [{ id, type, laneX, destroyed: false }]
         puddle: null,     // { laneX: -0.6..0.6, width: 0.45 }
@@ -268,6 +269,11 @@
       const tunnelStart = Math.floor(total * 0.58);
       if (i >= tunnelStart && i < tunnelStart + 26) {
         seg.isTunnel = true;
+      }
+
+      // Forza-style Speed Trap Camera Gates on fast straightaways!
+      if (i > 45 && i % 165 === 20 && Math.abs(seg.curve) < 0.7 && !seg.ramp && !seg.isStart && !seg.isCheckpoint) {
+        seg.speedTrap = { targetKmh: 215 + Math.floor(i / 165) * 20, passed: false };
       }
 
       // Floating Hot Air Balloons & Race Flags

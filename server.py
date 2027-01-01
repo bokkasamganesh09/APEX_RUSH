@@ -8,6 +8,10 @@ import json
 import os
 import secrets
 import sqlite3
+import string
+import threading
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +25,51 @@ CLOUD_DIR = Path.home() / ".apex_rush_cloud"
 DB_PATH = CLOUD_DIR / "apex_rush_accounts.db"
 PORT = int(os.environ.get("APEX_PORT", "8765"))
 
+ROOMS: dict[str, dict[str, Any]] = {}
+ROOMS_LOCK = threading.Lock()
+
+
+def _prune_rooms() -> None:
+    now = time.time()
+    stale_codes = []
+    for code, room in ROOMS.items():
+        room["players"] = {
+            pid: p for pid, p in room["players"].items()
+            if now - p.get("lastSeen", 0) < 30.0
+        }
+        if not room["players"] or (now - room.get("updatedAt", 0) > 600.0):
+            stale_codes.append(code)
+    for code in stale_codes:
+        ROOMS.pop(code, None)
+
+
+def _room_summary(room: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "code": room["code"],
+        "trackId": room["trackId"],
+        "laps": room["laps"],
+        "status": room["status"],
+        "hostId": room["hostId"],
+        "players": [
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "carId": p["carId"],
+                "style": p["style"],
+                "z": p.get("z", 0),
+                "offset": p.get("offset", 0),
+                "speed": p.get("speed", 0),
+                "lap": p.get("lap", 1),
+                "totalProgress": p.get("totalProgress", 0),
+                "nitroActive": p.get("nitroActive", False),
+                "braking": p.get("braking", False),
+                "finished": p.get("finished", False),
+                "finishTime": p.get("finishTime", 0),
+            }
+            for p in room["players"].values()
+        ],
+    }
+
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -28,7 +77,7 @@ def _utc_now() -> str:
 
 def _init_db() -> None:
     CLOUD_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
+    with _db_connect() as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS accounts (
@@ -67,10 +116,15 @@ def _hash_password(password: str, salt_hex: str) -> str:
     return dk.hex()
 
 
-def _db_connect() -> sqlite3.Connection:
+@contextmanager
+def _db_connect():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 class ApexHandler(SimpleHTTPRequestHandler):
@@ -145,6 +199,47 @@ class ApexHandler(SimpleHTTPRequestHandler):
                         "save": json.loads(row["save_json"]),
                     },
                 )
+            return
+
+        if self.path == "/api/rooms":
+            with ROOMS_LOCK:
+                _prune_rooms()
+                rooms_list = [
+                    {
+                        "code": r["code"],
+                        "trackId": r["trackId"],
+                        "laps": r["laps"],
+                        "status": r["status"],
+                        "playerCount": len(r["players"]),
+                        "hostName": next(iter(r["players"].values()))["name"] if r["players"] else "HOST",
+                    }
+                    for r in ROOMS.values()
+                ]
+            self._send_json(HTTPStatus.OK, {"rooms": rooms_list})
+            return
+
+        if self.path == "/api/leaderboard":
+            with _db_connect() as conn:
+                rows = conn.execute(
+                    "SELECT account_name, save_json FROM accounts ORDER BY id ASC LIMIT 50"
+                ).fetchall()
+            board = []
+            for r in rows:
+                try:
+                    sv = json.loads(r["save_json"])
+                except Exception:
+                    sv = {}
+                st = sv.get("stats", {})
+                board.append({
+                    "name": r["account_name"],
+                    "level": sv.get("level", 1),
+                    "wins": st.get("wins", 0),
+                    "races": st.get("races", 0),
+                    "topSpeedKmh": st.get("topSpeedKmh", 0),
+                    "stars": sum((sv.get("levelProgress", {}).get("stars") or {}).values()),
+                })
+            board.sort(key=lambda x: (x["wins"], x["stars"], x["level"], x["topSpeedKmh"]), reverse=True)
+            self._send_json(HTTPStatus.OK, {"leaderboard": board[:15]})
             return
 
         if self.path == "/api/health":
@@ -272,6 +367,122 @@ class ApexHandler(SimpleHTTPRequestHandler):
                         "save": json.loads(row["save_json"]),
                     },
                 )
+            return
+
+        if self.path == "/api/rooms/create":
+            data = self._read_json() or {}
+            name = str(data.get("name", "DRIVER")).strip()[:20] or "DRIVER"
+            car_id = str(data.get("carId", "solaris"))
+            style = data.get("style") if isinstance(data.get("style"), dict) else {}
+            track_id = str(data.get("trackId", "coastal"))
+            laps = max(1, min(5, int(data.get("laps", 2) or 2)))
+            with ROOMS_LOCK:
+                _prune_rooms()
+                code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
+                while code in ROOMS:
+                    code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
+                pid = secrets.token_hex(6)
+                ROOMS[code] = {
+                    "code": code,
+                    "trackId": track_id,
+                    "laps": laps,
+                    "status": "waiting",
+                    "hostId": pid,
+                    "updatedAt": time.time(),
+                    "players": {
+                        pid: {
+                            "id": pid,
+                            "name": name,
+                            "carId": car_id,
+                            "style": style,
+                            "lastSeen": time.time(),
+                        }
+                    },
+                }
+                summary = _room_summary(ROOMS[code])
+            self._send_json(HTTPStatus.CREATED, {"code": code, "playerId": pid, "room": summary})
+            return
+
+        if self.path == "/api/rooms/join":
+            data = self._read_json() or {}
+            code = str(data.get("code", "")).strip().upper()
+            name = str(data.get("name", "DRIVER")).strip()[:20] or "DRIVER"
+            car_id = str(data.get("carId", "solaris"))
+            style = data.get("style") if isinstance(data.get("style"), dict) else {}
+            with ROOMS_LOCK:
+                _prune_rooms()
+                room = ROOMS.get(code)
+                if not room:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Room {code} not found."})
+                    return
+                if len(room["players"]) >= 8:
+                    self._send_json(HTTPStatus.CONFLICT, {"error": "Room is full (max 8 drivers)."})
+                    return
+                pid = secrets.token_hex(6)
+                room["players"][pid] = {
+                    "id": pid,
+                    "name": name,
+                    "carId": car_id,
+                    "style": style,
+                    "lastSeen": time.time(),
+                }
+                room["updatedAt"] = time.time()
+                summary = _room_summary(room)
+            self._send_json(HTTPStatus.OK, {"code": code, "playerId": pid, "room": summary})
+            return
+
+        if self.path == "/api/rooms/start":
+            data = self._read_json() or {}
+            code = str(data.get("code", "")).strip().upper()
+            pid = str(data.get("playerId", ""))
+            with ROOMS_LOCK:
+                room = ROOMS.get(code)
+                if not room:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Room not found."})
+                    return
+                if room["hostId"] != pid:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": "Only the host can start the race."})
+                    return
+                room["status"] = "racing"
+                room["updatedAt"] = time.time()
+                summary = _room_summary(room)
+            self._send_json(HTTPStatus.OK, {"room": summary})
+            return
+
+        if self.path == "/api/rooms/sync":
+            data = self._read_json() or {}
+            code = str(data.get("code", "")).strip().upper()
+            pid = str(data.get("playerId", ""))
+            with ROOMS_LOCK:
+                _prune_rooms()
+                room = ROOMS.get(code)
+                if not room:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Room closed."})
+                    return
+                p = room["players"].get(pid)
+                if p:
+                    p["lastSeen"] = time.time()
+                    for k in ("z", "offset", "speed", "lap", "totalProgress", "nitroActive", "braking", "finished", "finishTime"):
+                        if k in data:
+                            p[k] = data[k]
+                room["updatedAt"] = time.time()
+                summary = _room_summary(room)
+            self._send_json(HTTPStatus.OK, {"room": summary})
+            return
+
+        if self.path == "/api/rooms/leave":
+            data = self._read_json() or {}
+            code = str(data.get("code", "")).strip().upper()
+            pid = str(data.get("playerId", ""))
+            with ROOMS_LOCK:
+                room = ROOMS.get(code)
+                if room and pid in room["players"]:
+                    room["players"].pop(pid, None)
+                    if not room["players"]:
+                        ROOMS.pop(code, None)
+                    elif room["hostId"] == pid:
+                        room["hostId"] = next(iter(room["players"].keys()))
+            self._send_json(HTTPStatus.OK, {"ok": True})
             return
 
         if self.path == "/api/logout":

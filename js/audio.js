@@ -632,6 +632,25 @@
       osc.stop(now + 0.34);
     }
 
+    playBackfire() {
+      if (!this.initialized || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(340, now);
+      filter.Q.value = 1.8;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.15);
+    }
+
     playNearMiss() {
       if (!this.initialized || !this.ctx) return;
       const now = this.ctx.currentTime;

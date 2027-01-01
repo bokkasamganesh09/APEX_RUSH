@@ -65,6 +65,7 @@
           <button id="btnSelectMode" class="btn btn-nav btn-lg"><span class="btn-idx">03</span><span class="btn-txt">RACE SETUP</span></button>
           <button id="btnOpenGarage" class="btn btn-nav btn-lg"><span class="btn-idx">04</span><span class="btn-txt">GARAGE</span></button>
           <button id="btnOpenRecords" class="btn btn-nav btn-lg"><span class="btn-idx">05</span><span class="btn-txt">RECORDS</span></button>
+          <button id="btnOpenOnline" class="btn btn-nav btn-lg"><span class="btn-idx">06</span><span class="btn-txt">ONLINE MULTIPLAYER</span></button>
         </nav>
 
         <div class="quick-summary-row" id="quickSummaryRow">
@@ -459,6 +460,82 @@
               <button type="button" id="btnProfileDone" class="btn btn-primary">DONE</button>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: ONLINE MULTIPLAYER & GLOBAL LEADERBOARD -->
+    <section id="screenOnline" class="screen modal-screen hidden">
+      <div class="panel panel-wide online-panel">
+        <div class="panel-header">
+          <div>
+            <h2>ONLINE MULTIPLAYER</h2>
+            <p class="panel-sub">Create or join live Asphalt-style rooms &amp; view global driver rankings</p>
+          </div>
+          <button class="btn btn-ghost" data-back="menu">BACK</button>
+        </div>
+
+        <div id="onlineBanner" class="auth-banner hidden"></div>
+
+        <!-- Lobby Browser View -->
+        <div id="onlineBrowserView" class="online-grid">
+          <div class="online-col">
+            <div class="setup-section">
+              <h3>CREATE / JOIN ROOM</h3>
+              <div class="online-box">
+                <label class="option-box">
+                  <span>CIRCUIT</span>
+                  <select id="onlineTrack">
+                    <option value="coastal">Coastal Sunset</option>
+                    <option value="alpine">Alpine Pass</option>
+                    <option value="canyon">Red Canyon</option>
+                    <option value="neon">Neon Harbor</option>
+                    <option value="circuit">Thunder Circuit</option>
+                  </select>
+                </label>
+                <button id="btnCreateRoom" class="btn btn-primary">CREATE ONLINE ROOM</button>
+              </div>
+              <div class="online-join-row">
+                <input type="text" id="onlineRoomCodeInput" maxlength="4" placeholder="ROOM CODE (E.G. AX7K)" />
+                <button id="btnJoinRoomCode" class="btn btn-glass">JOIN CODE</button>
+              </div>
+            </div>
+
+            <div class="setup-section">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <h3 style="margin:0">OPEN LOBBIES</h3>
+                <button id="btnRefreshRooms" class="btn btn-ghost" style="padding:3px 9px;font-size:9.5px">REFRESH</button>
+              </div>
+              <div id="onlineRoomsList" class="online-list"></div>
+            </div>
+          </div>
+
+          <div class="online-col">
+            <div class="setup-section">
+              <h3>GLOBAL LEADERBOARD</h3>
+              <div id="globalBoardWrap" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Room Waiting Lobby -->
+        <div id="onlineLobbyView" class="hidden">
+          <div class="lobby-head-bar">
+            <div>
+              <span class="pill-label">ROOM CODE</span>
+              <strong id="lobbyCodeDisplay" class="lobby-code">----</strong>
+            </div>
+            <div>
+              <span class="pill-label">CIRCUIT</span>
+              <strong id="lobbyTrackDisplay" style="font-family:var(--font-display);font-size:20px;margin-left:8px">ALPINE PASS</strong>
+            </div>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button id="btnLeaveRoom" class="btn btn-danger-outline">LEAVE ROOM</button>
+              <button id="btnStartOnlineRace" class="btn btn-primary hidden">START ONLINE RACE</button>
+            </div>
+          </div>
+          <div id="lobbyPlayersList" class="online-players-grid"></div>
+          <p id="lobbyWaitMsg" class="panel-sub" style="margin-top:6px">Waiting for host to start the race...</p>
         </div>
       </div>
     </section>
