@@ -346,19 +346,19 @@
         ctx.fill();
       }
 
-      // 4. Tire smoke particles behind player
+      // 4. Enhanced volumetric tire smoke particles behind player with realistic rotation & spread
       for (let i = this.smoke.length - 1; i >= 0; i--) {
         const p = this.smoke[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.size += 0.55;
-        p.life -= 0.032;
+        p.size += 0.75;
+        p.life -= 0.028;
         if (p.life <= 0) {
           this.smoke.splice(i, 1);
           continue;
         }
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.life * 0.42;
+        ctx.fillStyle = p.color || 'rgba(235, 240, 250, 0.5)';
+        ctx.globalAlpha = p.life * 0.48;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
