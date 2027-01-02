@@ -95,6 +95,7 @@
         telemAero: document.getElementById('telemAero'),
         tagDrift: document.getElementById('tagDrift'),
         tagAir: document.getElementById('tagAir'),
+        tagDrs: document.getElementById('tagDrs'),
         tagShock: document.getElementById('tagShock'),
         shiftLights: Array.from(document.querySelectorAll('#shiftLights span')),
         rpmArc: document.getElementById('rpmArc'),
@@ -1139,7 +1140,7 @@
       }
 
       const gear = Math.min(6, Math.max(1, Math.floor(st.speedRatio * 5.6) + 1));
-      const rpm = Math.min(1, ((st.speedRatio * 5.6) % 1) * 0.78 + st.speedRatio * 0.34);
+      const rpm = engine.mode === 'countdown' ? (st._cdRpm || 0.14) : Math.min(1, ((st.speedRatio * 5.6) % 1) * 0.78 + st.speedRatio * 0.34);
       if (c.gear !== gear) {
         c.gear = gear;
         this.el.hudGear.textContent = gear;
@@ -1287,6 +1288,14 @@
       if (c.drift !== !!st.drifting) { c.drift = !!st.drifting; this.el.tagDrift.classList.toggle('hidden', !c.drift); }
       const inAir = st.airY >= 0.05;
       if (c.inAir !== inAir) { c.inAir = inAir; this.el.tagAir.classList.toggle('hidden', !inAir); }
+      if (this.el.tagDrs) {
+        const drsText = st.drsActive ? 'DRS OPEN' : st.drsAvailable ? 'DRS READY [X]' : '';
+        if (c.drsText !== drsText) {
+          c.drsText = drsText;
+          this.el.tagDrs.textContent = drsText || 'DRS';
+          this.el.tagDrs.classList.toggle('hidden', !drsText);
+        }
+      }
       const shockReady = st.nitro >= 98;
       if (c.shockReady !== shockReady) { c.shockReady = shockReady; this.el.tagShock.classList.toggle('hidden', !shockReady); }
 

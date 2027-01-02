@@ -88,6 +88,9 @@
         nitroActive: false,
         shockwaveTimer: 0,
         perfectNitroTimer: 0,
+        drsAvailable: false,
+        drsActive: false,
+        drsTimer: 0,
         backfireTimer: 0,
         flatSpinTimer: 0,
         spinAngle: 0,
@@ -587,6 +590,19 @@
             this.ui.showCountdown('GO!', true);
             APEX.Audio.playBeep(true);
             st.countdownRatio = 0;
+            const cdRpm = st._cdRpm || 0;
+            if (cdRpm >= 0.62 && cdRpm <= 0.89) {
+              st.speed = 950;
+              st.nitro = Math.min(100, st.nitro + 22);
+              st.backfireTimer = 0.28;
+              st.driftScore += 300;
+              APEX.Audio.playBoostPad();
+              this.ui.popup('PERFECT LAUNCH! +22% NITRO', 'cyan');
+            } else if (cdRpm > 0.89) {
+              st.speed = 320;
+              st.shake = 0.25;
+              this.ui.popup('WHEELSPIN!', 'warn');
+            }
             this.mode = 'racing';
           }
         }
@@ -746,11 +762,19 @@
         st.nitroActive = false;
       }
 
+      // Active DRS (Drag Reduction System) Straightaway Aero Mode
+      st.drsAvailable = !st.offRoad && st.airY < 0.08 && st.speedRatio >= 0.56 && Math.abs(seg.curve) < 0.08 && Math.abs(nextSeg.curve) < 0.08;
+      if (st.drsTimer > 0) st.drsTimer = Math.max(0, st.drsTimer - dt);
+      if (st.drsActive && (inp.brake || st.offRoad || Math.abs(seg.curve) >= 0.16 || st.drsTimer <= 0)) {
+        st.drsActive = false;
+        st.drsTimer = 0;
+      }
+
       // Acceleration / Braking / Top Speed + NFS Exhaust Backfire Pops
       st.braking = inp.brake;
-      const topSpeed = st.maxSpeed * (st.nitroActive ? st.nitroPower : 1.0) * (st.slipstreaming ? 1.09 : 1.0) * (st.shockwaveTimer > 0 ? 1.12 : 1.0) * (st.perfectNitroTimer > 0 ? 1.08 : 1.0);
+      const topSpeed = st.maxSpeed * (st.nitroActive ? st.nitroPower : 1.0) * (st.slipstreaming ? 1.09 : 1.0) * (st.shockwaveTimer > 0 ? 1.12 : 1.0) * (st.perfectNitroTimer > 0 ? 1.08 : 1.0) * (st.drsActive ? 1.11 : 1.0);
       if (inp.gas) {
-        const accelMult = st.nitroActive ? 1.55 : 1.0;
+        const accelMult = (st.nitroActive ? 1.55 : 1.0) * (st.drsActive ? 1.18 : 1.0);
         st.speed += st.accelRate * accelMult * dt;
       } else if (inp.brake) {
         st.speed -= st.accelRate * 1.65 * dt;
@@ -1670,6 +1694,14 @@
           else if (k === 'f' && this.mode === 'racing') this.triggerFlatSpin();
           else if (k === 't' && this.mode === 'racing') this.toggleTouchDrive();
           else if (k === 'y' && this.mode === 'racing') this.toggleTelemetry();
+          else if (k === 'x' && this.mode === 'racing') {
+            if (this.state.drsAvailable && !this.state.drsActive) {
+              this.state.drsActive = true;
+              this.state.drsTimer = 3.4;
+              APEX.Audio.playBoostPad();
+              this.ui.popup('DRS AERO OPEN!', 'cyan');
+            }
+          }
           else if (k === 'r' && this.mode === 'racing') this.resetCarOnTrack();
           else if (k === 'h') APEX.Audio.playHorn();
           else if ((k === 'p' || k === 'escape')) {
