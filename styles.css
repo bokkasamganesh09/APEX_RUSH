@@ -90,8 +90,9 @@ html, body {
   pointer-events: none;
   z-index: 5;
   opacity: 0;
-  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(255, 255, 255, 0.15) 80%, rgba(0, 229, 255, 0.25) 100%);
-  transition: opacity 0.2s ease;
+  background: radial-gradient(circle at 50% 50%, transparent 35%, rgba(255, 255, 255, 0.18) 75%, rgba(0, 229, 255, 0.35) 100%);
+  transition: opacity 0.15s ease;
+  filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.5));
 }
 .speed-lines-overlay.active {
   opacity: 1;

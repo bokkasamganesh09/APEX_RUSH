@@ -351,14 +351,14 @@
         const p = this.smoke[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.size += 0.75;
-        p.life -= 0.028;
+        p.size += 0.85;
+        p.life -= 0.032;
         if (p.life <= 0) {
           this.smoke.splice(i, 1);
           continue;
         }
-        ctx.fillStyle = p.color || 'rgba(235, 240, 250, 0.5)';
-        ctx.globalAlpha = p.life * 0.48;
+        ctx.fillStyle = p.color || 'rgba(240, 245, 255, 0.65)';
+        ctx.globalAlpha = p.life * 0.55;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
